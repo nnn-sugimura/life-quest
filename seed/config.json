@@ -192,14 +192,16 @@
     }
   ],
   "raid": {
-    "name": "8週間の大魔王",
-    "metric": "perfectDays",
+    "name": "ハイエネルギーの月",
+    "metric": "highEnergyDays",
     "target": 15,
-    "unit": "日 パーフェクト",
+    "unit": "日 ハイエネルギー",
     "xp": 450
   },
   "stepsDefault": 6000,
   "saltTargetG": 10,
   "eggTarget": 4,
-  "programStart": null
+  "programStart": null,
+  "purpose": "ハイエネルギーで生きる",
+  "energyHigh": 80
 }

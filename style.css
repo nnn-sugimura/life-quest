@@ -573,3 +573,14 @@ h1, h2, h3 { margin: 0; }
 .adv-sec span { font-size: 12px; color: var(--ink-3); }
 
 .setup-in { width: 100%; height: 40px; margin: 4px 0 12px; background: var(--bg); border: 1px solid var(--line-2); border-radius: 8px; padding: 0 12px; outline: 0; font-size: 15px; }
+
+/* ── エネルギー（人生の目的）── */
+.purpose { margin-top: 10px; font-size: 13px; color: var(--ink-2); }
+.purpose b { color: var(--brass); font-weight: 700; letter-spacing: .04em; }
+.energy-num { font-size: 18px; font-weight: 700; color: var(--ink); }
+.energy-num.hi { color: var(--brass); }
+#hpText .badge { margin-left: 8px; vertical-align: 1px; }
+.segbar.high i.on { background: var(--brass); }
+.eparts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.ep { position: relative; overflow: hidden; font-size: 11px; line-height: 20px; padding: 0 8px; border-radius: 6px; background: var(--bg); color: var(--ink-2); }
+.ep i { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(209, 171, 110, .16); }

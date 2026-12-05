@@ -187,11 +187,15 @@ function renderHero() {
   const avg = STAT_KEYS.reduce((a, k) => a + state.stats[k].cur / state.stats[k].next, 0) / 3;
   $('#lvProg').style.width = pct(avg);
   $('#streakText').innerHTML = ch.streak ? `<span class="on">パーフェクト ${ch.streak}日連続</span>` : `累計 ${ch.totalXp.toLocaleString()} XP`;
-  const hp = state.day.hp;
-  $('#hpText').textContent = hp == null ? '睡眠と気分を記録すると決まる' : `${hp} / 100`;
+  const hp = state.day.energy;
+  const high = 80;
+  $('#hpText').innerHTML = hp == null ? '睡眠と体感を記録すると決まる' : `<b class="energy-num ${hp >= high ? 'hi' : ''}">${hp}</b> / 100${hp >= high ? '<span class="badge done">ハイエネルギー</span>' : `<span class="sub">　ハイエネルギーまであと ${high - hp}</span>`}`;
+  const parts = (state.day.energyParts || []).filter((p) => p.v != null);
+  $('#energyParts').innerHTML = parts.map((p) => `<span class="ep"><i style="width:${p.v}%"></i>${p.name} ${p.v}</span>`).join('');
   const segs = 20; const on = hp == null ? 0 : Math.round((hp / 100) * segs);
   const bar = $('#hpBar');
   bar.classList.toggle('low', hp != null && hp < 40);
+  bar.classList.toggle('high', hp != null && hp >= high);
   bar.innerHTML = Array.from({ length: segs }, (_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('');
   $('#stats').innerHTML = STAT_KEYS.map((k) => {
     const s = state.stats[k];
@@ -228,7 +232,7 @@ const CATS = [
   { id: 'diary', name: '日報', color: '#9b7be8', tmpl: '振り返り: ', help: '<b>事実と解釈を分けて書く</b>。「もう無理」は解釈、「心拍が上がっていた」は事実。<br>例：<code>振り返り: HIIT中に心拍が上がった（事実）。無理だと思った（解釈）</code>　長く書くなら「日記」タブへ' },
   { id: 'cook', name: '自炊', color: '#2fa8a0', tmpl: '自炊した', help: '<b>質の良い素材で1食</b>。「自炊した」だけでもOK。<br>例：<code>自炊 夜 鮭1切れ 味噌汁 ご飯150g</code>' },
   { id: 'night', name: '夜の引き算', color: '#5b6b8c', tmpl: '照明を落とした', help: '<b>照明をロウソク1本くらいまで落とす・スマホを離す</b>。スクリーンタイムも記録できます。<br>例：<code>照明を落とした</code>　<code>スマホを玄関に置いた</code>　<code>スクリーンタイム 3時間</code>' },
-  { id: 'sleep', name: '睡眠・気分', color: '#6e7fd1', tmpl: '寝た 0:00 起きた 7:00 気分4', help: '<b>寝た時刻・起きた時刻・今朝の気分（1〜5）</b>。HPが決まります。<br>例：<code>寝た 0:30 起きた 7:00 気分4</code>　気分：5 最高／4 良い／3 ふつう／2 だるい／1 つらい' },
+  { id: 'sleep', name: '睡眠・体感', color: '#6e7fd1', tmpl: '寝た 0:00 起きた 7:00 エネルギー4', help: '<b>寝た時刻・起きた時刻・今の体感エネルギー（1〜5）</b>。今日のエネルギーの土台になります。昼や夜にも「エネルギー3」だけで書き足せます。<br>例：<code>寝た 0:30 起きた 7:00 エネルギー4</code><br>目安：5 みなぎる／4 良い／3 ふつう／2 だるい／1 空っぽ' },
   { id: 'photo', name: '写真', color: '#c9688a', tmpl: '', help: '<b>今日の一枚</b>。食事・景色・芸術、なんでも。' },
   { id: 'money', name: 'お金', color: '#3fae7f', tmpl: ' 円', help: '<b>何に・いくら</b>。<br>例：<code>コンビニ 680円</code>　<code>支出なし</code>' },
 ];
@@ -249,6 +253,7 @@ function renderGreet() {
   const h = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'Asia/Tokyo' }));
   const hello = h < 4 ? 'こんばんは' : h < 11 ? 'おはようございます' : h < 18 ? 'こんにちは' : 'こんばんは';
   $('#greet').textContent = viewDate === state.today ? `${hello}、${state.character.name}さん。` : `${fmtDate(viewDate)}の記録`;
+  $('#purpose').innerHTML = `人生の目的　<b>${esc(state.character.purpose || 'ハイエネルギーで生きる')}</b>${state.character.energyStreak ? `<span class="sub">　ハイエネルギー ${state.character.energyStreak}日連続</span>` : ''}`;
   const done = doneCats();
   $('#shortcuts').innerHTML = CATS.map((c) => `<button class="sc" data-cat="${c.id}">${tileHtml(c.id, c.color)}${c.name}${done[c.id] ? '<span class="badge done">済</span>' : (['morning', 'salt', 'food', 'move', 'breath', 'read', 'diary', 'cook', 'night'].includes(c.id) && viewDate === state.today ? '<span class="badge todo">未</span>' : '')}</button>`).join('');
 }
@@ -289,7 +294,7 @@ function renderNext() {
   let pick = null;
   if (!state.loginClaimed) pick = { cat: 'main', color: '#d1ab6e', k: 'まずはここから', t: '今日の宝箱を開ける', s: '毎日開くと経験値。7日目は大当たり確定', act: 'chest', btn: '開ける' };
   else if (!q('morning').done && h < 12) pick = mk('morning', '朝イチ', 'スマホより先に、小さな負荷を1つ', '外を歩く・冷水シャワー・億劫なことを1分でも');
-  else if (!done.sleep && h < 12) pick = mk('sleep', '朝', '睡眠と今朝の気分を記録する', '例：寝た 0:30 起きた 7:00 気分4（HPが決まる）');
+  else if (!done.sleep && h < 12) pick = mk('sleep', '朝', '睡眠と体感エネルギーを記録する', '例：寝た 0:30 起きた 7:00 エネルギー4（今日のエネルギーの土台）');
   else if (!q('salt').done && m.saltTimes < saltNeed) pick = mk('salt', '水と塩', `白湯に塩を入れて飲む（${m.saltTimes + 1}回目）`, `1日3回・合計${state.saltTarget}g。今 ${m.saltG}g`);
   else if (!done.food && h >= 10) pick = mk('food', '食事', '食べたものを記録する', '例：朝 卵2個 納豆1パック');
   else if (!q('walk').done && h >= 12) pick = mk('move', '歩く', `あと ${Math.max(0, (d.stepsTarget || 6000) - m.steps).toLocaleString()} 歩`, `今日の目安 ${(d.stepsTarget || 6000).toLocaleString()}歩（平均＋5〜10%）。早歩き20分でもクリア`);
@@ -455,7 +460,7 @@ function renderBoss() {
   const r = state.raid;
   $('#raidCard').innerHTML = `<div class="raid"><div class="raid-head"><b>${esc(r.name)}</b><span class="num sub">${r.count} / ${r.target}</span></div>
     <div class="thin"><i style="width:${pct(r.count / r.target)}"></i></div>
-    <p>${r.defeatedOn ? `${fmtDate(r.defeatedOn)}に討伐。全ステータスに計 ${r.xp} XP。` : `今月、パーフェクトデー（デイリー6つ以上）を ${r.target} 日つくると討伐。報酬は全ステータスに計 ${r.xp} XP。`}</p></div>`;
+    <p>${r.defeatedOn ? `${fmtDate(r.defeatedOn)}に討伐。全ステータスに計 ${r.xp} XP。` : `今月、エネルギー80以上の日を ${r.target} 日つくると討伐。報酬は全ステータスに計 ${r.xp} XP。`}</p></div>`;
 }
 
 
@@ -688,10 +693,11 @@ function adviceRules() {
   const pw = state.program?.week || 1;
   const foods = d.entries.filter((e) => e.kind === 'food').flatMap((e) => e.data.items.filter((i) => i.known).map((i) => ({ ...i, meal: e.data.meal })));
   const move = []; const food = [];
-  const hp = d.hp;
+  const hp = d.energy;
   const left = Math.max(0, (d.stepsTarget || 6000) - m.steps);
   // 運動
-  if (hp != null && hp < 50) move.push({ t: '今日は回復日。頑張らない', s: `HP ${hp}。超スローウォーク10分と呼吸5分だけでOK`, tmpl: 'スローウォーク 10分' });
+  if (hp != null && hp < 50) move.push({ t: 'エネルギーを戻す日。頑張らない', s: `エネルギー ${hp}。外の光を浴びて超スローウォーク10分、白湯と塩、呼吸5分だけでOK`, tmpl: 'スローウォーク 10分' });
+  else if (hp != null && hp >= 80) move.push({ t: 'ハイエネルギーの日。少し負荷を', s: `エネルギー ${hp}。HIITか早歩きで心拍を上げると、さらに上がる`, tmpl: 'HIIT 4分' });
   if (!m.mornings && h < 12) move.push({ t: '朝の外歩き10分', s: '日光で体内時計が整い、夜の眠りも深くなる。スマホより先に', tmpl: '朝散歩 10分' });
   if ((dow === 3 || dow === 6 || pw === 3) && !m.hiit) move.push({ t: '今日はHIITの日', s: '20秒動く＋10秒休む×6〜8（3〜5分）。終わったら瞑想5分', tmpl: 'HIIT 4分' });
   if (pw === 6 && m.sweat < 1) move.push({ t: '発汗有酸素 25分', s: '40〜45秒動く＋15〜20秒休む。会話できるけど少しきつい強度。塩を多めに', tmpl: '発汗有酸素 25分' });
@@ -785,7 +791,7 @@ function renderBook() {
   }).join('') : '<div class="empty">記録が溜まると、毎日の冒険がここに残ります</div>';
 
   const series = (k) => state.timeline.slice(-30).map((x) => x[k]);
-  $('#charts').innerHTML = [['歩数', series('steps'), ' 歩', 'var(--ink)'], ['塩', series('salt'), ' g', '#7aa6c2'], ['デイリー達成', series('doneCount'), '', 'var(--brass)']].map(([n, v, u, c]) => spark(n, v, u, c)).join('');
+  $('#charts').innerHTML = [['エネルギー', series('energy'), '', 'var(--brass)'], ['歩数', series('steps'), ' 歩', 'var(--ink)'], ['塩', series('salt'), ' g', '#7aa6c2'], ['デイリー達成', series('doneCount'), '', 'var(--brass)']].map(([n, v, u, c]) => spark(n, v, u, c)).join('');
 }
 
 function spark(name, vals, unit, color) {
@@ -1044,6 +1050,8 @@ async function celebrate(prev, next) {
   const newAllClearAch = next.achievements.some((a) => a.id === 'allclear_1' && a.unlockedOn) && !had.has('allclear_1');
   if (next.day.allClear && !prev.day.allClear && !newAllClearAch) steps.push(async () => { note(chain++); toast('全クリア', '冠', '全 +10'); });
   if (next.character.streak > prev.character.streak) steps.push(async () => { const el = $('#streakText'); el.classList.remove('streak-pulse'); void el.offsetWidth; el.classList.add('streak-pulse'); });
+  if (next.day.energy != null && (prev.day.energy == null || next.day.energy > prev.day.energy)) steps.push(async () => { const el = $('#hpText'); el.classList.remove('streak-pulse'); void el.offsetWidth; el.classList.add('streak-pulse'); });
+  if ((prev.day.energy ?? 0) < 80 && (next.day.energy ?? 0) >= 80) moment('HIGH ENERGY', `${next.day.energy}`, '今日はハイエネルギー。これが人生の目的の状態', false);
   if (!prev.morning && next.morning && next.date === next.today) steps.push(async () => toast('今日の作戦が届きました', '朝'));
   if (!prev.day.review?.coach && next.day.review?.coach) steps.push(async () => toast('コーチの振り返りが届きました', '書'));
   if ((!prev.advice && next.advice) || (prev.advice && next.advice && prev.advice.at !== next.advice.at)) steps.push(async () => toast('AIの提案が届きました', '案'));
