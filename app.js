@@ -35,7 +35,7 @@ async function refreshOutbox() { try { outbox = (await idb.all()).sort((a, b) =>
 function paintNet(sync) {
   const el = $('#netState'); if (!el) return;
   const n = sync ? sync.pendingOps + sync.pendingPhotos : outbox.length;
-  el.hidden = !offline && !n;
+  el.hidden = (!offline && !n) || (GH && backend?.settings.demo);
   el.textContent = offline ? (n ? `オフライン・未送信 ${n}件` : 'オフライン') : `送信中 ${n}件`;
   el.classList.toggle('off', offline);
 }
@@ -49,7 +49,7 @@ async function api(path, opts = {}) {
   const method = opts.method || 'GET';
   if (GH) {
     await ghReady;
-    if (!backend.settings.token) { showSetup(); throw new Error('最初に鍵を設定してください'); }
+    if (!backend.settings.token && !backend.settings.demo) { showSetup(); throw new Error('最初に鍵を設定してください'); }
     const out = await backend.handle(path, method, opts.body || {});
     offline = !backend.status.online;
     paintNet(out.sync);
@@ -145,64 +145,88 @@ function countUp(el, to) {
   requestAnimationFrame(step);
 }
 
-function revealAll(scope = document) {
-  const els = [...scope.querySelectorAll('.reveal:not(.in)')].filter((e) => e.offsetParent !== null);
-  els.forEach((el, i) => setTimeout(() => el.classList.add('in'), REDUCED ? 0 : Math.min(i, 10) * 35));
-}
+function revealAll() {}
 
 // ── 表示 ──
+let page = 'home';
+let dailySub = 'input';
+let remindSub = 'mine';
+let taskView = 'all';
 function render() {
   renderTop();
   renderGreet();
   renderOnboard();
-  renderHero();
+  renderStatus();
+  renderMemo();
   renderNext();
   renderAdvice();
   renderBriefing();
   renderTodayPhoto();
-  renderMain();
   renderDailies();
+  renderTaskPanel();
   renderNutrition();
   renderEntries();
   renderBoss();
   renderAdventure();
-  renderBook();
+  renderMemories();
   renderTrophies();
+  renderTasks();
+  renderRemind();
+  renderDaily();
   renderSheet();
   renderNav();
   hydratePhotos();
 }
 
+const TAB_NAME = { home: 'ホーム', remind: '日次リマインド', tasks: 'タスク', daily: '日報', boss: '冒険', trophy: '実績', album: '思い出' };
+const DAILY_SUB = { input: '入力', calendar: 'カレンダー', week: '振り返り', growth: '成長レポート', past: 'これまでの日報' };
 function renderTop() {
   $('#dateLabel').textContent = viewDate === state.today ? `今日・${fmtDate(viewDate)}` : fmtDate(viewDate);
   $('#nextDay').disabled = viewDate >= state.today;
-  $('#soundBtn').textContent = sound ? '音あり' : '音なし';
+  const parts = page === 'home' ? ['<b>ホーム</b>'] : ['ホーム', page === 'daily' ? `${TAB_NAME.daily}` : `<b>${TAB_NAME[page]}</b>`];
+  if (page === 'daily') { parts[1] = '日報'; parts.push(`<b>${DAILY_SUB[dailySub]}</b>`); }
+  $('#crumb').innerHTML = parts.join('<span class="sep">/</span>');
 }
 
-function renderHero() {
-  const ch = state.character;
-  countUp($('#lvNum'), ch.level);
+function renderStatus() {
+  const ch = state.character; const d = state.day;
+  const e = d.energy;
   const near = STAT_KEYS.map((k) => ({ k, left: state.stats[k].next - state.stats[k].cur })).sort((a, b) => a.left - b.left)[0];
-  $('#charTitle').textContent = `レベル${ch.level + 1}まで あと ${near.left} XP（${state.stats[near.k].name}）`;
   const avg = STAT_KEYS.reduce((a, k) => a + state.stats[k].cur / state.stats[k].next, 0) / 3;
-  $('#lvProg').style.width = pct(avg);
-  $('#streakText').innerHTML = ch.streak ? `<span class="on">パーフェクト ${ch.streak}日連続</span>` : `累計 ${ch.totalXp.toLocaleString()} XP`;
-  const hp = state.day.energy;
-  const high = 80;
-  $('#hpText').innerHTML = hp == null ? '睡眠と体感を記録すると決まる' : `<b class="energy-num ${hp >= high ? 'hi' : ''}">${hp}</b> / 100${hp >= high ? '<span class="badge done">ハイエネルギー</span>' : `<span class="sub">　ハイエネルギーまであと ${high - hp}</span>`}`;
-  const parts = (state.day.energyParts || []).filter((p) => p.v != null);
-  $('#energyParts').innerHTML = parts.map((p) => `<span class="ep"><i style="width:${p.v}%"></i>${p.name} ${p.v}</span>`).join('');
-  const segs = 20; const on = hp == null ? 0 : Math.round((hp / 100) * segs);
-  const bar = $('#hpBar');
-  bar.classList.toggle('low', hp != null && hp < 40);
-  bar.classList.toggle('high', hp != null && hp >= high);
-  bar.innerHTML = Array.from({ length: segs }, (_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('');
-  $('#stats').innerHTML = STAT_KEYS.map((k) => {
-    const s = state.stats[k];
-    return `<div class="stat" id="stat-${k}"><div class="stat-name"><i style="background:${STAT_COLOR[k]}"></i>${esc(s.name)}<span class="stat-lv num">Lv ${s.lv}</span></div>
-      <div class="thin"><i style="width:${pct(s.cur / s.next)};background:${STAT_COLOR[k]}"></i></div>
-      <div class="stat-xp num">${s.cur} / ${s.next}</div></div>`;
-  }).join('');
+  const parts = (d.energyParts || []).filter((p) => p.v != null);
+  $('#statusCard').innerHTML = `<div class="card-head"><h2>今日のエネルギー</h2>${ch.energyStreak ? `<span class="badge done">ハイエネルギー ${ch.energyStreak}日連続</span>` : `<span class="sub">人生の目的：${esc(ch.purpose || 'ハイエネルギーで生きる')}</span>`}</div>
+    <div class="status-row"><div class="energy-big"><b id="energyNum" class="${e == null ? '' : e >= 80 ? 'hi' : e < 50 ? 'lo' : ''}">${e ?? '–'}</b><span>${e == null ? '睡眠と体感で決まる' : e >= 80 ? 'ハイエネルギー' : `80まであと${80 - e}`}</span></div>
+    <div class="status-lines"><div class="bar ${e >= 80 ? 'green' : ''}"><i style="width:${e ?? 0}%"></i></div>
+      <div class="eparts">${parts.map((p) => `<span class="ep">${p.name} <b>${p.v}</b></span>`).join('') || '<span class="sub">「寝た 0:30 起きた 7:00 エネルギー4」と記録すると出ます</span>'}</div>
+      <div class="status-top"><span>Lv <b id="lvNum">${ch.level}</b>・レベル${ch.level + 1}まで あと ${near.left} XP（${state.stats[near.k].name}）</span><span class="sub">累計 ${ch.totalXp.toLocaleString()} XP</span></div>
+      <div class="bar"><i style="width:${pct(avg)}"></i></div></div></div>
+    <div class="stats3">${STAT_KEYS.map((k) => { const s = state.stats[k]; return `<div class="stat" id="stat-${k}"><div class="stat-name"><i style="background:${STAT_COLOR[k]}"></i>${esc(s.name)}<b>Lv ${s.lv}</b></div><div class="thin"><i style="width:${pct(s.cur / s.next)};background:${STAT_COLOR[k]}"></i></div><div class="stat-xp">${s.cur} / ${s.next}</div></div>`; }).join('')}</div>`;
+}
+
+// 自分の重要事項（HUBと同じ。1行ずつ）
+function renderMemo() {
+  const ms = state.memos || [];
+  $('#memoCard').innerHTML = `<div class="card-head"><h2>自分の重要事項<small>忘れたくないこと</small></h2></div>
+    ${ms.map((m) => `<div class="memo ${m.done ? 'done' : ''}"><button class="ck" data-memo-toggle="${m.id}" aria-label="済"></button><span>${esc(m.text)}</span><button class="x" data-memo-del="${m.id}" aria-label="消す">×</button></div>`).join('')}
+    <input class="memo-in" id="memoIn" placeholder="・ 忘れたくないことを1行ずつ入力…（Enterで追加）">`;
+}
+
+// 右側のタスク欄（HUBと同じ：今週の残り・期限切れ・一覧）
+function taskDue(t) {
+  if (!t.due) return { cls: '', label: '' };
+  if (t.due < state.today) { const n = Math.round((Date.parse(state.today) - Date.parse(t.due)) / 86400000); return { cls: 'over', label: `${n}日超過` }; }
+  if (t.due === state.today) return { cls: 'today', label: '今日' };
+  const x = new Date(`${t.due}T12:00:00+09:00`); return { cls: '', label: `${x.getMonth() + 1}/${x.getDate()}` };
+}
+function renderTaskPanel() {
+  const open = (state.tasks || []).filter((t) => t.status !== 'done');
+  const weekEnd = shiftDate(state.week.weekStart, 6);
+  const thisWeek = open.filter((t) => !t.due || t.due <= weekEnd);
+  const over = open.filter((t) => t.due && t.due < state.today);
+  $('#taskPanel').innerHTML = `<div class="card-head"><h2>タスク<small>全${open.length}件</small></h2><div class="acts"><button class="link-btn" data-go="tasks">すべて見る</button><button class="link-btn" data-act="newtask" aria-label="タスクを作成">＋</button></div></div>
+    <div class="remain">今週の残り <b>${thisWeek.length}</b> 件</div>
+    ${over.length ? `<div class="overdue-line">${over.length} 期限切れ</div>` : ''}
+    ${open.slice(0, 6).map((t) => { const du = taskDue(t); return `<div class="task-row"><button class="cb" data-task-done="${t.id}" aria-label="完了"></button><span class="tt">${esc(t.title)}</span><span class="due ${du.cls}">${du.label}</span></div>`; }).join('') || '<div class="empty">タスクはありません。＋ か日報の「明日やること」から作れます</div>'}`;
 }
 
 // ── 記録の項目（近道・記録シート・クエストで共通）──
@@ -253,12 +277,16 @@ function renderGreet() {
   const h = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'Asia/Tokyo' }));
   const hello = h < 4 ? 'こんばんは' : h < 11 ? 'おはようございます' : h < 18 ? 'こんにちは' : 'こんばんは';
   $('#greet').textContent = viewDate === state.today ? `${hello}、${state.character.name}さん。` : `${fmtDate(viewDate)}の記録`;
-  $('#purpose').innerHTML = `人生の目的　<b>${esc(state.character.purpose || 'ハイエネルギーで生きる')}</b>${state.character.energyStreak ? `<span class="sub">　ハイエネルギー ${state.character.energyStreak}日連続</span>` : ''}`;
   const done = doneCats();
-  $('#shortcuts').innerHTML = CATS.map((c) => `<button class="sc" data-cat="${c.id}">${tileHtml(c.id, c.color)}${c.name}${done[c.id] ? '<span class="badge done">済</span>' : (['morning', 'salt', 'food', 'move', 'breath', 'read', 'diary', 'cook', 'night'].includes(c.id) && viewDate === state.today ? '<span class="badge todo">未</span>' : '')}</button>`).join('');
+  const unsub = (state.unsubmitted || []).length;
+  const openTasks = (state.tasks || []).filter((t) => t.status !== 'done').length;
+  const fixed = [
+    `<button class="sc" data-go="tasks">${tileHtml('main', '#4f7df3')}タスク${openTasks ? `<span class="badge count">${openTasks}</span>` : ''}</button>`,
+    `<button class="sc" data-go="daily">${tileHtml('diary', '#3fae7f')}日報${unsub ? `<span class="badge todo">未提出 ${unsub}日</span>` : (state.day.review?.submittedAt ? '<span class="badge done">提出済</span>' : '')}</button>`,
+  ];
+  $('#shortcuts').innerHTML = fixed.join('') + CATS.filter((c) => !['money', 'photo', 'diary'].includes(c.id)).map((c) => `<button class="sc" data-cat="${c.id}">${tileHtml(c.id, c.color)}${c.name}${done[c.id] ? '<span class="badge done">済</span>' : ''}</button>`).join('');
 }
 
-// はじめての方へ（HUBと同じ。5つ終えると消える）
 function onboardItems() {
   const c = state.character.counters || {};
   return [
@@ -306,11 +334,11 @@ function renderNext() {
   else if (!done.photo) pick = mk('photo', '思い出', '今日の一枚を残す', '食事でも景色でも', 'photo', '撮る');
   if (!pick) {
     const left = d.dailies.filter((x) => !x.done).length;
-    el.className = 'next clear reveal in';
+    el.className = 'card next';
     el.innerHTML = `${tileHtml('main', '#3a3b41')}<div><div class="next-k">今やること</div><div class="next-t">${left ? `残りのデイリーはあと${left}つ` : '今日のデイリーは全部クリア'}</div><div class="next-s">${left ? 'デイリーの行を押すと、その記録画面が開きます' : '冒険タブのミニゲームで遊べます'}</div></div>`;
     return;
   }
-  el.className = 'next reveal in';
+  el.className = 'card next';
   el.innerHTML = `${tileHtml(pick.cat, pick.color)}<div><div class="next-k">今やること・${esc(pick.k)}</div><div class="next-t">${esc(pick.t)}</div><div class="next-s">${esc(pick.s)}</div></div>
     <button class="btn gold" data-next="${pick.act}" data-cat="${pick.cat}">${pick.btn}</button>`;
 }
@@ -324,32 +352,28 @@ function renderBriefing() {
   const head = `<div class="card-head"><h2>今日の作戦<small>AIの朝のブリーフィング</small></h2><span class="sub num">${m ? new Date(m.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tokyo' }) : `毎朝 ${state.schedule.morning}`}</span></div>`;
   if (state.morningRunning) { el.innerHTML = `${head}${theme}<p class="brief-wait">今日の予定と昨日の結果を読んでいます</p>`; return; }
   if (!m) {
-    el.innerHTML = `${head}${theme}<p class="brief-empty">${isToday ? `毎朝 ${state.schedule.morning} に、Googleカレンダーの予定と昨日の結果から、今日のメインクエストと一言を出します。` : 'この日のブリーフィングはありません。'}</p>
+    el.innerHTML = `${head}${theme}${mainHtml()}<p class="brief-empty">${isToday ? `毎朝 ${state.schedule.morning} に、Googleカレンダーの予定と昨日の結果から、今日のメインクエストと一言を出します。` : 'この日のブリーフィングはありません。'}</p>
       ${isToday && state.ai.enabled ? '<div class="actions" style="justify-content:flex-start"><button class="btn" data-act="morning">今すぐ作る</button></div>' : ''}`;
     return;
   }
   const sched = m.schedule.length ? `<ul class="brief-sched">${m.schedule.map((s) => { const mm = s.match(/^(\d{1,2}:\d{2})\s*(.*)$/); return `<li><span class="t">${esc(mm ? mm[1] : '終日')}</span><span>${esc(mm ? mm[2] : s)}</span></li>`; }).join('')}</ul>` : '';
   const plan = (p, label) => (p && p.steps?.length ? `<div class="adv-sec"><b>${label}　${esc(p.title)}</b><ul>${p.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '');
-  el.innerHTML = `${head}${theme}<p class="brief-msg">${esc(m.message)}</p>${sched}${plan(m.move, '運動')}${plan(m.food, '食事')}
+  el.innerHTML = `${head}${theme}<p class="brief-msg">${esc(m.message)}</p>${sched}${plan(m.move, '運動')}${plan(m.food, '食事')}${mainHtml()}
     ${m.focus.length ? `<div class="brief-focus">優先するデイリー　<b>${m.focus.map(esc).join('・')}</b></div>` : ''}`;
 }
 
-function renderMain() {
+function mainHtml() {
   const m = state.day.main;
-  const el = $('#mainQuest');
   const statName = (k) => state.stats[k]?.name || '';
   if (m) {
     const why = state.morning?.main && state.morning.main.title === m.title ? state.morning.main.why : '';
-    el.innerHTML = `<div class="card-head"><h2>メインクエスト<small>${m.suggested ? 'AIの提案' : '自分で決めた'}</small></h2><span class="sub">${esc(statName(m.stat))} +40 XP</span></div>
-      <div class="mq-title ${m.done ? 'done' : ''}">${esc(m.title)}</div>
-      ${why ? `<div class="mq-why">${esc(why)}</div>` : '<div style="height:8px"></div>'}
-      <div class="mq-actions"><button class="btn ${m.done ? 'quiet' : 'gold'}" data-act="mq-toggle">${m.done ? '未達成に戻す' : '達成した'}</button><button class="btn quiet" data-act="mq-clear">別のにする</button></div>`;
-  } else {
-    el.innerHTML = `<div class="card-head"><h2>メインクエスト<small>今日いちばん大事なこと</small></h2><span class="sub nowrap">+40 XP</span></div>
-      <div class="mq-form"><input id="mqInput" placeholder="例：週末の作り置きを済ませる"><select id="mqStat" aria-label="ステータス"><option value="life">生活力</option><option value="body">体力</option><option value="mind">知力</option></select><button class="btn gold" data-act="mq-set">決める</button></div>
-      ${state.carryMain ? `<button class="carry" data-act="mq-carry">昨日の持ち越し「${esc(state.carryMain.title)}」にする</button>` : ''}`;
+    return `<div class="brief-theme"><b>メインクエスト</b>（${esc(statName(m.stat))} +40 XP${m.suggested ? '・AIの提案' : ''}）<div class="mq-title ${m.done ? 'done' : ''}">${esc(m.title)}</div>${why ? `<div class="sub">${esc(why)}</div>` : ''}
+      <div class="actions" style="justify-content:flex-start"><button class="btn sm ${m.done ? '' : 'primary'}" data-act="mq-toggle">${m.done ? '未達成に戻す' : '達成した'}</button><button class="btn sm quiet" data-act="mq-clear">別のにする</button></div></div>`;
   }
+  return `<div class="brief-theme"><b>メインクエスト</b>（今日いちばん大事なこと・+40 XP）<div class="mq-form" style="margin-top:6px"><input id="mqInput" placeholder="例：週末の作り置きを済ませる"><select id="mqStat"><option value="life">生活力</option><option value="body">体力</option><option value="mind">知力</option></select><button class="btn sm primary" data-act="mq-set">決める</button></div>
+    ${state.carryMain ? `<button class="link-btn" style="margin-top:6px" data-act="mq-carry">昨日の持ち越し「${esc(state.carryMain.title)}」にする</button>` : ''}</div>`;
 }
+function renderMain() {}
 
 function ringSmall(progress, color, done) {
   const r = 14; const c = 2 * Math.PI * r;
@@ -545,6 +569,8 @@ function renderMemories() {
       <span><div class="ol">${esc(o.label)}</div><div class="od">${fmtDate(o.date)}</div><div class="ot">${esc(o.text || '写真だけの日')}</div></span></button>`).join('')}</div>` : '';
   const al = state.album || [];
   $('#albumCount').textContent = al.length ? `${al.length} 日` : '';
+  const series = (k) => state.timeline.slice(-30).map((x) => x[k]);
+  $('#charts').innerHTML = [['エネルギー', series('energy'), '', '#3fb27f'], ['歩数', series('steps'), ' 歩', '#5b8def'], ['塩', series('salt'), ' g', '#7aa6c2'], ['デイリー達成', series('doneCount'), '', '#e5a23a']].map(([n, v, u, c]) => spark(n, v, u, c)).join('');
   $('#album').innerHTML = al.length ? al.map((a) => { const d = new Date(`${a.date}T12:00:00+09:00`); return `<button data-album="${a.date}" data-id="${a.photo}"><img loading="lazy" data-src="${photoUrl(a.date, a.photo)}" alt=""><span>${d.getMonth() + 1}.${d.getDate()}</span></button>`; }).join('')
     : '<div class="empty" style="grid-column:1/-1">写真を残すと、ここが思い出のアルバムになります</div>';
 }
@@ -763,36 +789,7 @@ function renderCoach(rv) {
   return `<div class="coach"><span class="label">COACH${rv.auto ? '・夜の自動振り返り' : ''}</span>${lines}</div>`;
 }
 
-function renderBook() {
-  const d = state.day; const rv = d.review || {};
-  const tl = state.timeline.find((x) => x.date === viewDate);
-  const gained = tl ? Object.values(tl.gained).reduce((a, b) => a + b, 0) : 0;
-  const ta = $('#reviewText');
-  const focused = document.activeElement === ta;
-  const draft = focused ? ta.value : (rv.text || '');
-  const m = d.metrics;
-  $('#reviewCard').innerHTML = `<div class="review-head"><h3>${fmtDate(viewDate)}</h3><span class="num">+${gained} XP</span></div>
-    <div class="facts">
-      <div><b>${d.doneCount}/${d.dailies.length}</b><span>デイリー</span></div><div><b>${m.kcal.toLocaleString()}</b><span>kcal</span></div><div><b>${Math.round(m.p)}</b><span>たんぱく質 g</span></div>
-      <div><b>${m.sleep ?? '—'}</b><span>睡眠 時間</span></div><div><b>${Math.round(m.saltG * 10) / 10}</b><span>塩 g</span></div><div><b>${m.yen.toLocaleString()}</b><span>支出 円</span></div></div>
-    ${(d.photos || []).length ? `<div class="day-photos">${d.photos.map((p) => `<img data-src="${photoUrl(viewDate, p.id)}" alt="" data-view="${p.id}">`).join('')}</div>` : ''}
-    <div class="prompt">日報　今日あったことを「事実」と「解釈」に分けて。うまくいったこと・明日やることも</div>
-    <textarea id="reviewText" placeholder="事実：会議が3本続き、夕方に甘いものを食べた。解釈：疲れて意志が弱いと思った。&#10;実際は塩が足りていなかった。明日は昼までに白湯と塩を2回。">${esc(draft)}</textarea>
-    <div class="actions"><button class="btn quiet" data-act="photo">写真を足す</button><button class="btn quiet" data-act="review-save">保存</button>${state.ai.enabled ? '<button class="btn gold" data-act="review-coach">保存してコーチに聞く</button>' : ''}</div>
-    ${renderCoach(rv)}`;
-  if (focused) { const t = $('#reviewText'); t.focus(); t.selectionStart = t.selectionEnd = t.value.length; }
-
-  renderMemories();
-  const tlr = state.timeline.slice().reverse();
-  $('#history').innerHTML = tlr.length ? tlr.slice(0, 30).map((x) => {
-    const g = Object.values(x.gained).reduce((a, b) => a + b, 0);
-    const bits = [`デイリー ${x.doneCount}/7`, x.steps ? `${x.steps.toLocaleString()}歩` : '', x.kcal ? `${x.kcal.toLocaleString()}kcal` : '', x.yen ? `${x.yen.toLocaleString()}円` : ''].filter(Boolean).join('・');
-    return `<button class="hist ${x.perfect ? 'pf' : ''}" data-date="${x.date}"><span><div class="hd">${fmtDate(x.date)}</div></span><span class="hs">${x.diary ? `${esc(x.diary)}<br>` : ''}${bits}</span><span class="hx">${x.photo ? `<img data-src="${photoUrl(x.date, x.photo)}" alt="" style="width:40px;height:40px;object-fit:cover;border-radius:4px;display:block;margin-left:auto;margin-bottom:4px">` : ''}+${g}<br>Lv ${x.level}</span></button>`;
-  }).join('') : '<div class="empty">記録が溜まると、毎日の冒険がここに残ります</div>';
-
-  const series = (k) => state.timeline.slice(-30).map((x) => x[k]);
-  $('#charts').innerHTML = [['エネルギー', series('energy'), '', 'var(--brass)'], ['歩数', series('steps'), ' 歩', 'var(--ink)'], ['塩', series('salt'), ' g', '#7aa6c2'], ['デイリー達成', series('doneCount'), '', 'var(--brass)']].map(([n, v, u, c]) => spark(n, v, u, c)).join('');
-}
+function renderBook() {}
 
 function spark(name, vals, unit, color) {
   const pts = vals.map((v, i) => [i, v]).filter(([, v]) => v != null && v !== 0);
@@ -809,6 +806,187 @@ function spark(name, vals, unit, color) {
     <path d="${d}" fill="none" stroke="${color}" stroke-width="1.4" vector-effect="non-scaling-stroke"/><circle cx="${P[P.length - 1][0]}" cy="${P[P.length - 1][1]}" r="2.5" fill="${color}"/></svg></div>`;
 }
 
+
+// ── タスク（HUBのタスク：3列のボード）──
+const COLS = [['todo', '未着手', '#3a3b40'], ['doing', '進行中', '#2f4f8f'], ['done', '完了', '#2a5a45']];
+function renderTasks() {
+  const ts = state.tasks || [];
+  const over = (t) => t.due && t.due < state.today && t.status !== 'done';
+  const shown = taskView === 'over' ? ts.filter(over) : taskView === 'today' ? ts.filter((t) => t.due && t.due <= state.today && t.status !== 'done') : ts;
+  $('#taskBar').innerHTML = `<div class="seg"><button class="${taskView === 'all' ? 'on' : ''}" data-tview="all">すべて ${ts.length}</button><button class="${taskView === 'today' ? 'on' : ''}" data-tview="today">今日まで</button><button class="${taskView === 'over' ? 'on' : ''}" data-tview="over">期限切れ ${ts.filter(over).length}</button></div>
+    <span class="grow"></span><button class="btn primary" data-act="newtask">＋ 新しいタスク</button>`;
+  $('#board').innerHTML = COLS.map(([st, name, col]) => {
+    const list = shown.filter((t) => t.status === st);
+    return `<div class="colm"><div class="colm-head"><span><span class="pill" style="background:${col}">${name}</span> <span class="sub">${list.length}</span></span><button class="add" data-act="newtask" data-status="${st}">＋</button></div>
+      ${list.map((t) => { const du = taskDue(t); return `<div class="tcard"><div class="tt">${esc(t.title)}</div><div class="meta">${t.tag ? `<span class="tag">${esc(t.tag)}</span>` : ''}<span class="prio ${t.priority === 'high' ? 'high' : ''}">${t.priority === 'high' ? '▲ 高' : t.priority === 'low' ? '低' : '中'}</span>${du.label ? `<span class="due ${du.cls}">${du.label}</span>` : ''}</div>
+        <div class="ops">${st !== 'todo' ? `<button data-task-move="${t.id}" data-to="todo">未着手へ</button>` : ''}${st !== 'doing' ? `<button data-task-move="${t.id}" data-to="doing">進行中へ</button>` : ''}${st !== 'done' ? `<button data-task-move="${t.id}" data-to="done">完了</button>` : ''}<button data-task-del="${t.id}">消す</button></div></div>`; }).join('') || '<div class="empty">なし</div>'}</div>`;
+  }).join('');
+}
+function newTaskForm(status = 'todo') {
+  const L = $('#overlay'); L.hidden = false;
+  L.innerHTML = `<div class="help-box" style="width:min(460px,100%)"><div class="card-head"><h2>タスクを作成</h2><button class="btn quiet sm" data-act="ov-close">閉じる</button></div>
+    <input class="in" id="ntTitle" style="width:100%;margin-bottom:8px" placeholder="例：ボーンブロスの材料を買う">
+    <div class="newtask"><input class="in" id="ntDue" type="date" value="${state.today}"><select class="in" id="ntPrio"><option value="mid">重要度：中</option><option value="high">重要度：高</option><option value="low">重要度：低</option></select><input class="in" id="ntTag" placeholder="タグ（任意）" style="width:110px"></div>
+    <div class="actions"><button class="btn primary" data-act="nt-save" data-status="${status}">作成する</button></div></div>`;
+  setTimeout(() => $('#ntTitle')?.focus(), 50);
+}
+
+// ── 日次リマインド（HUB：期限切れ・未入力）──
+function renderRemind() {
+  const over = (state.tasks || []).filter((t) => t.status !== 'done' && t.due && t.due < state.today);
+  const unsub = state.unsubmitted || [];
+  const yest = state.timeline.find((x) => x.date === shiftDate(state.today, -1));
+  $('#remindTabs').innerHTML = `<button class="${remindSub === 'mine' ? 'on' : ''}" data-rsub="mine">自分 ${over.length + unsub.length}</button><button class="${remindSub === 'kind' ? 'on' : ''}" data-rsub="kind">種類別</button>`;
+  const rows = [
+    ...over.map((t) => `<div class="row">${tileHtml('main', '#e5484d')}<div><b>${esc(t.title)}</b><div class="sub">タスク・${taskDue(t).label}</div></div><button class="btn sm" data-task-move="${t.id}" data-to="done">完了</button></div>`),
+    ...unsub.map((d) => `<div class="row">${tileHtml('diary', '#f0913a')}<div><b>${fmtDate(d)}の日報が未提出</b><div class="sub">日報</div></div><button class="btn sm" data-daily-date="${d}">書く</button></div>`),
+  ];
+  $('#remindBody').innerHTML = `<p class="sub" style="margin:0 0 10px">自分の分・滞留日数の長い順</p>
+    <div class="remind-stats"><div class="rstat"><span>期限切れ</span><b>${over.length}</b></div><div class="rstat"><span>未提出の日報</span><b>${unsub.length}</b></div><div class="rstat"><span>昨日のデイリー</span><b>${yest ? `${yest.doneCount}/8` : '–'}</b></div></div>
+    <div class="rlist">${rows.join('') || '<div class="card empty">要対応の項目はありません</div>'}</div>`;
+}
+
+// ── 日報（HUBの日報：入力・カレンダー・振り返り・成長レポート・これまで）──
+const VALUES = [
+  { id: '頑張らない', short: '頑張\nらない', c: '#5b8def' }, { id: '引き算', short: '引き\n算', c: '#3fb27f' }, { id: 'まず観測', short: 'まず\n観測', c: '#9b7be8' },
+  { id: '事実と解釈', short: '事実\n解釈', c: '#e5a23a' }, { id: '質の追求', short: '質の\n追求', c: '#c9688a' }, { id: '長期報酬', short: '長期\n報酬', c: '#2fa8a0' },
+];
+let draft = null;
+function reportDraft() {
+  const rv = state.day.review || {};
+  if (!draft || draft.date !== viewDate) draft = { date: viewDate, hitokoto: rv.hitokoto || '', values: rv.values || [], text: rv.text || '', tomorrow: (rv.tomorrow || []).join('\n'), toTasks: true };
+  return draft;
+}
+function renderDaily() {
+  if (page !== 'daily') return;
+  $('#dailyTabs').innerHTML = Object.entries(DAILY_SUB).map(([k, v]) => `<button class="${dailySub === k ? 'on' : ''}" data-dsub="${k}">${v}${k === 'input' && (state.unsubmitted || []).length ? ` <span class="badge alert">${state.unsubmitted.length}</span>` : ''}</button>`).join('');
+  const body = $('#dailyBody');
+  const keep = document.activeElement && body.contains(document.activeElement) ? document.activeElement.id : null;
+  if (dailySub === 'input') body.innerHTML = dailyInput();
+  else if (dailySub === 'calendar') body.innerHTML = dailyCalendar();
+  else if (dailySub === 'week') body.innerHTML = dailyWeek();
+  else if (dailySub === 'growth') body.innerHTML = dailyGrowth();
+  else body.innerHTML = dailyPast();
+  if (keep) { const el = document.getElementById(keep); if (el) { el.focus(); if (el.setSelectionRange && el.value) el.setSelectionRange(el.value.length, el.value.length); } }
+}
+function dailyInput() {
+  const d = state.day; const rv = d.review || {}; const dr = reportDraft();
+  const doneQ = d.dailies.filter((q) => q.done);
+  const unsub = (state.unsubmitted || []).filter((x) => x !== viewDate);
+  const chips = [['ひとこと', !!dr.hitokoto.trim()], ['行動指針', dr.values.length > 0], ['内省', !!dr.text.trim()], ['明日', !!dr.tomorrow.trim()]];
+  return `<div class="rp">
+    <article class="card"><div class="card-head"><h2>${tileHtml('diary', '#5b8def')}今日</h2>${rv.submittedAt ? '<span class="badge done">提出済</span>' : ''}</div>
+      <div class="rp-date"><span class="in" style="display:inline-flex;align-items:center">${fmtDate(viewDate)}</span></div>
+      ${unsub.length ? `<div class="unsub">未提出の日：${unsub.map((x) => `<button data-daily-date="${x}">${fmtDate(x)}</button>`).join('・')}</div>` : ''}
+      <input class="in" id="rpHito" style="width:100%;margin-top:10px" placeholder="ひとこと" value="${esc(dr.hitokoto)}">
+      <div style="margin-top:8px"><button class="btn sm quiet" data-act="rp-rest">${rv.rest ? '休みを取り消す' : '今日を休みにする（記録なし）'}</button></div></article>
+    <article class="card"><div class="card-head"><h2>${tileHtml('main', '#5b8def')}今日やったこと<small>記録とクエストから自動で入ります</small></h2></div>
+      <div class="done-list">${doneQ.map((q) => `<div>${tileHtml(QUEST_CAT[q.id] || 'main', '#3fb27f')}${esc(q.title)}<span class="sub">${esc(q.label)}</span></div>`).join('') || '<div class="sub">まだありません。記録するとここに並びます</div>'}
+      ${d.entries.length ? `<div class="sub" style="margin-top:4px">記録 ${d.entries.length}件・エネルギー ${d.energy ?? '–'}</div>` : ''}</div></article>
+    ${(d.photos || []).length ? `<article class="card"><div class="card-head"><h2>${tileHtml('photo', '#c9688a')}今日の写真</h2></div><div class="day-photos">${d.photos.map((p) => `<img data-src="${photoUrl(viewDate, p.id)}" alt="" data-view="${p.id}">`).join('')}</div></article>` : ''}
+    <article class="card"><div class="card-head"><h2>${tileHtml('diary', '#5b8def')}振り返り</h2></div>
+      <div class="label" style="margin-bottom:6px">体現できたTWCの原則　<span class="sub">当てはまるものを選ぶ（複数可）</span></div>
+      <div class="values">${VALUES.map((v) => `<button class="vcard ${dr.values.includes(v.id) ? 'on' : ''}" data-value="${v.id}"><span class="vic" style="background:${v.c}">${esc(v.short).replace('\n', '<br>')}</span>${v.id}</button>`).join('')}</div>
+      <div class="label" style="margin:14px 0 6px">内省・学び　<span class="sub">事実と解釈を分けて</span></div>
+      <textarea class="ta" id="rpText" placeholder="例：事実：会議が3本続き、夕方に甘いものを食べた。解釈：意志が弱いと思った。実際は塩が足りていなかった">${esc(dr.text)}</textarea>
+      <div class="label" style="margin:14px 0 6px;display:flex;justify-content:space-between"><span>明日やること　<span class="sub">1行に1件</span></span><label class="sub"><input type="checkbox" id="rpToTasks" ${dr.toTasks ? 'checked' : ''}> 提出時にタスクにする</label></div>
+      <textarea class="ta" id="rpTomorrow" placeholder="例：昼までに白湯と塩を2回&#10;HIIT 4分">${esc(dr.tomorrow)}</textarea></article>
+    ${rv.requested && !rv.coach ? '<article class="card"><span class="wait">コーチが今日の記録を読んでいます（1〜2分）</span></article>' : rv.coach ? `<article class="card"><div class="card-head"><h2>${tileHtml('main', '#9b7be8')}コーチ${rv.auto ? '<small>夜の自動振り返り</small>' : ''}</h2></div>${rv.coach.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const m = l.match(/^(良かった|気づき|問い|明日の一手)\s*[:：]\s*(.+)$/); return m ? `<div class="coach-line"><b>${m[1]}</b><span>${esc(m[2])}</span></div>` : `<div class="coach-line"><b></b><span>${esc(l)}</span></div>`; }).join('')}</article>` : ''}
+    <div class="submitbar"><div class="chipset"><span class="en">${d.energy ?? '–'}</span><span class="sub">エネルギー</span>${chips.map(([n, ok]) => `<span class="${ok ? 'ok' : ''}">${n}</span>`).join('')}</div>
+      <div style="display:flex;gap:6px"><button class="btn quiet" data-act="rp-save">下書き保存</button><button class="btn primary" data-act="rp-submit">${rv.submittedAt ? '更新して提出' : '日報を提出'} <kbd>⌘↵</kbd></button></div></div>
+  </div>`;
+}
+function dailyCalendar() {
+  const first = viewDate.slice(0, 8) + '01';
+  const d0 = new Date(`${first}T12:00:00+09:00`);
+  const days = new Date(d0.getFullYear(), d0.getMonth() + 1, 0).getDate();
+  const lead = d0.getDay();
+  const tl = new Map(state.timeline.map((x) => [x.date, x]));
+  const cells = [];
+  for (let i = 0; i < lead; i += 1) cells.push('<div class="blank"></div>');
+  for (let i = 1; i <= days; i += 1) {
+    const ds = `${first.slice(0, 8)}${String(i).padStart(2, '0')}`; const x = tl.get(ds);
+    cells.push(`<button data-daily-date="${ds}"><div class="dn">${i}</div>${x ? `<div class="dv ${x.energy >= 80 ? 'hi' : ''}">${x.energy ?? '–'}</div><div class="sub">${x.doneCount}/8${x.diary ? '・日報' : ''}</div>` : ''}</button>`);
+  }
+  return `<article class="card"><div class="card-head"><h2>${d0.getFullYear()}年${d0.getMonth() + 1}月<small>数字はその日のエネルギー</small></h2></div>
+    <div class="daycal">${WD.map((w) => `<div class="hd">${w}</div>`).join('')}${cells.join('')}</div></article>`;
+}
+function dailyWeek() {
+  const ws = state.week.weekStart; const w = (state.weekly || {})[ws] || {};
+  const days = state.week.days;
+  const tl = new Map(state.timeline.map((x) => [x.date, x]));
+  return `<div class="rp"><article class="card"><div class="card-head"><h2>${tileHtml('diary', '#5b8def')}この週の振り返り<small>${fmtDate(ws)}〜</small></h2></div>
+      <div class="label" style="margin-bottom:4px"><span class="badge done">よかったこと</span></div><textarea class="ta" id="wkGood" placeholder="できたこと・続けられたこと">${esc(w.good || '')}</textarea>
+      <div class="label" style="margin:10px 0 4px"><span class="badge todo">つまずいたこと</span></div><textarea class="ta" id="wkBad" placeholder="エネルギーが下がったこと・詰まったこと">${esc(w.bad || '')}</textarea>
+      <div class="label" style="margin:10px 0 4px"><span class="badge count">来週やること</span></div><textarea class="ta" id="wkNext" placeholder="次に試すこと">${esc(w.next || '')}</textarea>
+      <div class="actions" style="justify-content:flex-start"><button class="btn primary" data-act="wk-save" data-week="${ws}">保存する</button></div></article>
+    <article class="card"><div class="card-head"><h2>${tileHtml('main', '#3fb27f')}エネルギー<small>この週</small></h2></div>
+      <div class="daycal">${days.map((x) => { const t = tl.get(x.date); return `<button data-daily-date="${x.date}"><div class="dn">${WD[new Date(`${x.date}T12:00:00+09:00`).getDay()]} ${Number(x.date.slice(8))}</div><div class="dv ${t?.energy >= 80 ? 'hi' : ''}">${t?.energy ?? '–'}</div><div class="sub">${x.doneCount}/8</div></button>`; }).join('')}</div></article></div>`;
+}
+function dailyGrowth() {
+  const mk = viewDate.slice(0, 7); const g = (state.growth || {})[mk] || {};
+  return `<div class="rp"><article class="card" style="background:var(--blue-bg);border-color:transparent"><span class="sub" style="color:var(--ink-2)">自分の成長を振り返るための月次レポートです。月の終わりに書くと、AIコーチの提案にも使われます。</span></article>
+    <article class="card"><div class="card-head"><h2>${tileHtml('main', '#5b8def')}${Number(mk.slice(0, 4))}年${Number(mk.slice(5))}月のレポート</h2></div>
+      <div class="label" style="margin-bottom:4px"><span class="badge done">伸びたこと</span></div><textarea class="ta" id="grGrew" placeholder="例：朝の冷水シャワーが習慣になり、午前のエネルギーが上がった">${esc(g.grew || '')}</textarea>
+      <div class="label" style="margin:10px 0 4px"><span class="badge todo">繰り返し詰まっていること</span></div><textarea class="ta" id="grStuck" placeholder="例：会食の次の日はエネルギーが60を切る">${esc(g.stuck || '')}</textarea>
+      <div class="label" style="margin:10px 0 4px"><span class="badge count">次に試すこと</span></div><textarea class="ta" id="grNext" placeholder="例：会食の前に白湯と塩、翌朝は外歩き15分">${esc(g.next || '')}</textarea>
+      <div class="label" style="margin:10px 0 4px"><span class="badge mute">目標</span></div><textarea class="ta" id="grGoal" placeholder="例：ハイエネルギーの日を月15日">${esc(g.goal || '')}</textarea>
+      <div class="actions" style="justify-content:flex-start"><button class="btn primary" data-act="gr-save" data-month="${mk}">保存する</button></div></article></div>`;
+}
+function dailyPast() {
+  const tlr = state.timeline.slice().reverse().slice(0, 40);
+  return `<div class="past">${tlr.map((x) => `<button data-daily-date="${x.date}"><span class="pd">${fmtDate(x.date)}</span><span class="ps">${x.diary ? esc(x.diary) : '日報なし'}<br>エネルギー ${x.energy ?? '–'}・デイリー ${x.doneCount}/8</span><span class="sub">+${Object.values(x.gained).reduce((a, b) => a + b, 0)} XP</span></button>`).join('') || '<div class="empty">まだありません</div>'}</div>`;
+}
+function syncDraft() {
+  const dr = reportDraft();
+  if ($('#rpHito')) dr.hitokoto = $('#rpHito').value;
+  if ($('#rpText')) dr.text = $('#rpText').value;
+  if ($('#rpTomorrow')) dr.tomorrow = $('#rpTomorrow').value;
+  if ($('#rpToTasks')) dr.toTasks = $('#rpToTasks').checked;
+}
+async function saveReport(submit) {
+  syncDraft(); const dr = reportDraft();
+  const r = await api('/api/report', { method: 'POST', body: { date: viewDate, hitokoto: dr.hitokoto, values: dr.values, text: dr.text, tomorrow: dr.tomorrow, toTasks: dr.toTasks, submit, coach: submit && state.ai.enabled, rest: false } });
+  toast(submit ? '日報を提出しました。コーチが読んでいます' : '下書きを保存しました', '日');
+  apply(r, true);
+}
+
+// ── クイック操作（HUBの＋）と検索（⌘K）──
+const QA = [
+  ['食事を記録', '何を・どれだけ食べたか', () => openSheet('food')],
+  ['水と塩を記録', '白湯に塩・1日3回', () => openSheet('salt')],
+  ['運動を記録', '歩数・早歩き・HIIT・ヨガ', () => openSheet('move')],
+  ['睡眠と体感', '寝た・起きた・エネルギー', () => openSheet('sleep')],
+  ['タスクを作成', '期限と重要度を指定', () => newTaskForm()],
+  ['日報を書く', '振り返り・明日やること', () => { switchTab('daily'); dailySub = 'input'; renderDaily(); }],
+  ['写真を残す', '今日の一枚', () => $('#photoInput').click()],
+  ['AIに提案をもらう', '運動と食事・今の時点から', () => document.querySelector('[data-act="advice"]')?.click()],
+];
+const QA_IC = '<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
+function openQuick() {
+  const L = $('#overlay'); L.hidden = false; L.dataset.mode = 'quick';
+  L.innerHTML = `<div class="qa"><div class="qa-head"><span>クイック操作</span><span class="sub">数字キーでも選べます　<button class="btn quiet sm" data-act="ov-close">閉じる</button></span></div>
+    <div class="qa-grid">${QA.map(([t, d], i) => `<button class="qa-card" data-qa="${i}"><span class="k">${i + 1}</span>${QA_IC}<b>${t}</b><span>${d}</span></button>`).join('')}</div></div>`;
+}
+function openSearch() {
+  const L = $('#overlay'); L.hidden = false; L.dataset.mode = 'search';
+  L.innerHTML = `<div class="search-box"><input id="sq" placeholder="記録・日報・タスクを探す（例：鮭、HIIT、会食）" autocomplete="off"><div class="sres" id="sres"></div></div>`;
+  setTimeout(() => $('#sq')?.focus(), 30);
+}
+function runSearch(q) {
+  const box = $('#sres'); if (!box) return;
+  q = q.trim(); if (!q) { box.innerHTML = ''; return; }
+  const hl = (t) => esc(t).split(esc(q)).join(`<mark>${esc(q)}</mark>`);
+  const out = [];
+  for (const x of state.timeline.slice().reverse()) {
+    if (x.diary && x.diary.includes(q)) out.push({ d: x.date, t: `日報：${x.diary}` });
+  }
+  for (const t of state.tasks || []) if (t.title.includes(q)) out.push({ d: t.due || '', t: `タスク：${t.title}`, task: true });
+  for (const m of state.memos || []) if (m.text.includes(q)) out.push({ d: '', t: `重要事項：${m.text}` });
+  if (GH && backend?.searchEntries) for (const e of backend.searchEntries(q)) out.push({ d: e.date, t: `記録：${e.raw}` });
+  box.innerHTML = out.slice(0, 60).map((r) => `<button ${r.d ? `data-daily-date="${r.d}"` : r.task ? 'data-go="tasks"' : ''}><span class="d">${r.d ? fmtDate(r.d) : ''}</span><span>${hl(r.t)}</span></button>`).join('') || '<div class="empty">見つかりませんでした</div>';
+}
+
 // ── 実績 ──
 function renderTrophies() {
   const a = state.achievements;
@@ -817,18 +995,32 @@ function renderTrophies() {
 }
 
 function renderNav() {
-  const left = state.day.dailies.filter((q) => !q.done).length;
-  $('#navHome').innerHTML = viewDate === state.today && left ? `<span class="badge count">${left}</span>` : '';
-  $('#navBoss').innerHTML = state.loginClaimed ? '' : '<span class="badge alert">1</span>';
-  $('#navBook').innerHTML = state.day.review?.text ? '' : '<span class="badge todo">未</span>';
-  const got = state.achievements.filter((x) => x.unlockedOn).length;
-  $('#navTrophy').innerHTML = `<span class="sub num">${got}</span>`;
-  $('#dotBoss').classList.toggle('on', !state.loginClaimed);
+  const openTasks = (state.tasks || []).filter((t) => t.status !== 'done');
+  const over = openTasks.filter((t) => t.due && t.due < state.today).length;
+  const unsub = (state.unsubmitted || []).length + (state.day.review?.submittedAt || viewDate !== state.today ? 0 : 0);
+  const remind = over + (state.unsubmitted || []).length;
+  const set = (id, html) => { const el = $(id); if (el) el.innerHTML = html; };
+  set('#navRemind', remind ? `<span class="badge alert">${remind}</span>` : '');
+  set('#navTasks', openTasks.length ? `<span class="badge count">${openTasks.length}</span>` : '');
+  set('#navDaily', unsub ? `<span class="badge todo">${unsub}</span>` : '');
+  set('#navBoss', state.loginClaimed ? '' : '<span class="badge alert">1</span>');
+  set('#navTrophy', `${state.achievements.filter((x) => x.unlockedOn).length}`);
+  set('#navAlbum', `${(state.album || []).length}`);
+  const rb = (id, n) => { const el = $(id); if (!el) return; el.textContent = n || ''; el.classList.toggle('on', !!n); };
+  rb('#rbTasks', over || 0); rb('#rbDaily', unsub || 0); rb('#rbBoss', state.loginClaimed ? 0 : 1);
+  $('#dotTasks')?.classList.toggle('on', over > 0);
+  $('#dotDaily')?.classList.toggle('on', !state.day.review?.submittedAt && viewDate === state.today);
+  $('#dotBoss')?.classList.toggle('on', !state.loginClaimed);
+  const done = doneCats(); const m = state.day.metrics;
+  const cnt = { morning: m.mornings, salt: `${m.saltTimes}/3`, food: m.meals, move: m.steps ? `${(m.steps / 1000).toFixed(1)}k` : m.workouts.length, breath: m.breathMin + m.meditateMin ? `${m.breathMin + m.meditateMin}分` : '', read: m.pages ? `${m.pages}p` : '', diary: m.reflections, cook: m.cooks, night: m.nights, sleep: m.sleep ?? '' };
+  set('#navCats', CATS.filter((c) => cnt[c.id] !== undefined).map((c) => `<button class="navcat" data-cat="${c.id}">${tileHtml(c.id, c.color)}<span>${c.name}</span><span class="c ${done[c.id] ? 'ok' : ''}">${done[c.id] ? (cnt[c.id] || '済') : ''}</span></button>`).join(''));
+  set('#me', `<span class="av">${esc((state.character.name || '').slice(0, 1))}</span><div><div>${esc(state.character.name)}</div><span class="role">Lv ${state.character.level}・エネルギー ${state.day.energy ?? '–'}</span></div>`);
+  document.querySelectorAll('[data-go]').forEach((b) => b.classList.toggle('active', b.dataset.go === page));
 }
 
 function openHelp() {
   const L = $('#helpLayer'); L.hidden = false;
-  L.innerHTML = `<div class="help-box"><div class="card-head"><h2>LIFE QUEST の使い方</h2><button class="btn quiet" data-act="help-close">閉じる</button></div>
+  L.innerHTML = `<div class="help-box"><div class="card-head"><h2>LIFE QUEST の使い方</h2><div class="acts"><button class="btn sm" data-act="sound">効果音 ${sound ? 'ON' : 'OFF'}</button><button class="btn quiet sm" data-act="help-close">閉じる</button></div></div>
     <div class="help-steps">
       <div class="help-step"><span class="n">1</span><div><b>記録する</b><span>下の ＋（パソコンは左上の「記録する」）か、ホーム上の「食事」「体重」などのボタンを押す。項目を選ぶと書き方の見本が出ます。</span></div></div>
       <div class="help-step"><span class="n">2</span><div><b>クエストは自動でクリア</b><span>記録するとデイリークエストが自動で判定されます。デイリーの行を押すと、その項目の記録画面が開きます。</span></div></div>
@@ -1049,8 +1241,8 @@ async function celebrate(prev, next) {
   for (const a of next.achievements) if (a.unlockedOn && !had.has(a.id)) steps.push(async () => { note(chain++); toast(`実績　${a.name}`, a.glyph); });
   const newAllClearAch = next.achievements.some((a) => a.id === 'allclear_1' && a.unlockedOn) && !had.has('allclear_1');
   if (next.day.allClear && !prev.day.allClear && !newAllClearAch) steps.push(async () => { note(chain++); toast('全クリア', '冠', '全 +10'); });
-  if (next.character.streak > prev.character.streak) steps.push(async () => { const el = $('#streakText'); el.classList.remove('streak-pulse'); void el.offsetWidth; el.classList.add('streak-pulse'); });
-  if (next.day.energy != null && (prev.day.energy == null || next.day.energy > prev.day.energy)) steps.push(async () => { const el = $('#hpText'); el.classList.remove('streak-pulse'); void el.offsetWidth; el.classList.add('streak-pulse'); });
+  if (next.character.streak > prev.character.streak) steps.push(async () => {});
+  if (next.day.energy != null && (prev.day.energy == null || next.day.energy > prev.day.energy)) steps.push(async () => { const el = $('#energyNum'); if (el) { el.classList.remove('streak-pulse'); void el.offsetWidth; el.classList.add('streak-pulse'); } });
   if ((prev.day.energy ?? 0) < 80 && (next.day.energy ?? 0) >= 80) moment('HIGH ENERGY', `${next.day.energy}`, '今日はハイエネルギー。これが人生の目的の状態', false);
   if (!prev.morning && next.morning && next.date === next.today) steps.push(async () => toast('今日の作戦が届きました', '朝'));
   if (!prev.day.review?.coach && next.day.review?.coach) steps.push(async () => toast('コーチの振り返りが届きました', '書'));
@@ -1066,15 +1258,11 @@ async function celebrate(prev, next) {
 }
 
 // ── 操作 ──
-const TAB_NAME = { home: 'ホーム', boss: '冒険', book: '日記', trophy: '実績' };
 function switchTab(name) {
+  page = name;
   document.querySelectorAll('.tab').forEach((s) => { s.hidden = s.dataset.tab !== name; });
-  document.querySelectorAll('[data-go]').forEach((b) => b.classList.toggle('active', b.dataset.go === name));
-  $('#crumb').textContent = TAB_NAME[name];
-  window.scrollTo({ top: 0, behavior: REDUCED ? 'auto' : 'smooth' });
-  const tab = document.querySelector(`.tab[data-tab="${name}"]`);
-  tab.querySelectorAll('.reveal').forEach((e) => e.classList.remove('in'));
-  requestAnimationFrame(() => revealAll(tab));
+  if (state) render();
+  window.scrollTo({ top: 0 });
 }
 
 async function submitLog(text) {
@@ -1102,6 +1290,28 @@ document.addEventListener('click', async (ev) => {
     if (act === 'moment-ok') return nextMoment();
     if (act === 'setup-save') { const tok = $('#ghToken').value.trim(); if (!tok) return; backend.settings.save(tok, $('#ghRepo').value); $('#helpLayer').hidden = true; delete $('#helpLayer').dataset.setup; await backend.kick(); return load(); }
     if (act === 'sheet') return openSheet();
+    if (act === 'quick') return openQuick();
+    if (act === 'search') return openSearch();
+    if (act === 'ov-close') { $('#overlay').hidden = true; return; }
+    if (t.dataset.qa) { $('#overlay').hidden = true; return QA[Number(t.dataset.qa)][2](); }
+    if (act === 'newtask') return newTaskForm(t.dataset.status || 'todo');
+    if (act === 'nt-save') { const title = $('#ntTitle').value.trim(); if (!title) return; $('#overlay').hidden = true; toast('タスクを作成しました', '✓'); return apply(await api('/api/task', { method: 'POST', body: { title, due: $('#ntDue').value || null, priority: $('#ntPrio').value, tag: $('#ntTag').value.trim(), status: t.dataset.status || 'todo', date: viewDate } }), false); }
+    if (t.dataset.taskDone) { toast('タスク完了', '✓'); note(3); return apply(await api('/api/task', { method: 'POST', body: { id: t.dataset.taskDone, patch: { status: 'done' }, date: viewDate } }), false); }
+    if (t.dataset.taskMove) { if (t.dataset.to === 'done') { toast('タスク完了', '✓'); note(3); } return apply(await api('/api/task', { method: 'POST', body: { id: t.dataset.taskMove, patch: { status: t.dataset.to }, date: viewDate } }), false); }
+    if (t.dataset.taskDel) { if (!confirm('このタスクを消しますか？')) return; return apply(await api('/api/task', { method: 'DELETE', body: { id: t.dataset.taskDel, date: viewDate } }), false); }
+    if (t.dataset.tview) { taskView = t.dataset.tview; return renderTasks(); }
+    if (t.dataset.memoToggle) return apply(await api('/api/memo', { method: 'POST', body: { action: 'toggle', id: t.dataset.memoToggle, date: viewDate } }), false);
+    if (t.dataset.memoDel) return apply(await api('/api/memo', { method: 'POST', body: { action: 'del', id: t.dataset.memoDel, date: viewDate } }), false);
+    if (t.dataset.rsub) { remindSub = t.dataset.rsub; return renderRemind(); }
+    if (t.dataset.dsub) { syncDraft(); dailySub = t.dataset.dsub; renderTop(); return renderDaily(); }
+    if (t.dataset.dailyDate) { $('#overlay').hidden = true; switchTab('daily'); dailySub = 'input'; draft = null; return load(t.dataset.dailyDate); }
+    if (t.dataset.value) { syncDraft(); const dr = reportDraft(); dr.values = dr.values.includes(t.dataset.value) ? dr.values.filter((v) => v !== t.dataset.value) : [...dr.values, t.dataset.value]; return renderDaily(); }
+    if (act === 'rp-save') return saveReport(false);
+    if (act === 'rp-submit') return saveReport(true);
+    if (act === 'rp-rest') { const rest = !state.day.review?.rest; return apply(await api('/api/report', { method: 'POST', body: { date: viewDate, rest, submit: rest, hitokoto: '', values: [], text: '', tomorrow: '' } }), false); }
+    if (act === 'wk-save') { toast('週の振り返りを保存しました', '日'); return apply(await api('/api/weekly', { method: 'POST', body: { week: t.dataset.week, good: $('#wkGood').value, bad: $('#wkBad').value, next: $('#wkNext').value, date: viewDate } }), false); }
+    if (act === 'gr-save') { toast('成長レポートを保存しました', '日'); return apply(await api('/api/growth', { method: 'POST', body: { month: t.dataset.month, grew: $('#grGrew').value, stuck: $('#grStuck').value, next: $('#grNext').value, goal: $('#grGoal').value, date: viewDate } }), false); }
+    if (act === 'sound') { sound = !sound; localStorage.setItem('lq-sound', sound ? 'on' : 'off'); sfx('xp'); return openHelp(); }
     if (act === 'advice') { toast('今日の記録と予定を読んで、提案を考えています', '案'); return apply(await api('/api/advice', { method: 'POST', body: {} }), true); }
     if (t.dataset.catOpen) { openSheet(t.dataset.catOpen); if (t.dataset.fillOpen) { const ta = $('#logText'); ta.value = t.dataset.fillOpen; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); updatePreview(); } return; }
     if (act === 'help') return openHelp();
@@ -1158,7 +1368,7 @@ document.addEventListener('click', async (ev) => {
       toast(act === 'review-coach' ? 'コーチが読んでいます' : '保存しました', '書');
       return apply(r, true);
     }
-    if (t.dataset.date) { switchTab('home'); return load(t.dataset.date); }
+    if (t.dataset.date) { switchTab('daily'); dailySub = 'input'; draft = null; return load(t.dataset.date); }
   } catch (e) { toast(e.message, '！'); }
 });
 
@@ -1166,16 +1376,27 @@ $('#sheetBackdrop').addEventListener('click', closeSheet);
 $('#photoInput').addEventListener('change', (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { closeSheet(); uploadPhoto(f); } });
 $('#logForm').addEventListener('submit', (e) => { e.preventDefault(); submitLog($('#logText').value); });
 $('#logText').addEventListener('input', updatePreview);
+document.addEventListener('keydown', async (e) => {
+  if (e.target.id === 'memoIn' && e.key === 'Enter' && e.target.value.trim()) { e.preventDefault(); const text = e.target.value; e.target.value = ''; return apply(await api('/api/memo', { method: 'POST', body: { action: 'add', text, date: viewDate } }), false); }
+  if (e.target.id === 'ntTitle' && e.key === 'Enter') { e.preventDefault(); document.querySelector('[data-act="nt-save"]')?.click(); return; }
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && page === 'daily' && dailySub === 'input') { e.preventDefault(); return saveReport(true); }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); return openSearch(); }
+  if (e.key === 'Escape' && !$('#overlay').hidden) { $('#overlay').hidden = true; return; }
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '');
+  if (!typing && !game.on && !$('#overlay').hidden && $('#overlay').dataset.mode === 'quick' && /^[1-8]$/.test(e.key)) { $('#overlay').hidden = true; return QA[Number(e.key) - 1][2](); }
+  if (!typing && !game.on && e.key.toLowerCase() === 'c' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); return openQuick(); }
+});
+document.addEventListener('input', (e) => { if (e.target.id === 'sq') runSearch(e.target.value); if (['rpHito', 'rpText', 'rpTomorrow'].includes(e.target.id)) syncDraft(); });
+document.addEventListener('change', (e) => { if (e.target.id === 'rpToTasks') syncDraft(); });
 addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'n' && !e.metaKey && !e.ctrlKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') && !game.on) { e.preventDefault(); openSheet(); } });
 $('#logText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submitLog(e.target.value); } if (e.key === 'Escape') closeSheet(); });
 $('#prevDay').addEventListener('click', () => load(shiftDate(viewDate, -1)));
 $('#nextDay').addEventListener('click', () => load(shiftDate(viewDate, 1)));
 $('#dateLabel').addEventListener('click', () => load());
-$('#soundBtn').addEventListener('click', () => { sound = !sound; localStorage.setItem('lq-sound', sound ? 'on' : 'off'); renderTop(); sfx('xp'); });
 addEventListener('scroll', () => $('.topbar').classList.toggle('scrolled', scrollY > 8), { passive: true });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state) load(viewDate, true); });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (!GH) refreshOutbox().then(() => flushOutbox());
 load().catch((e) => {
-  if (GH && !backend?.settings.token) return; document.body.insertAdjacentHTML('afterbegin', `<div class="card" style="margin:24px">読み込めませんでした：${esc(e.message)}</div>`); });
+  if (GH && !backend?.settings.token && !backend?.settings.demo) return; document.body.insertAdjacentHTML('afterbegin', `<div class="card" style="margin:24px">読み込めませんでした：${esc(e.message)}</div>`); });

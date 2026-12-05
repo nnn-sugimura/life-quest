@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#161618">
+<meta name="theme-color" content="#191a1d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="LIFE QUEST">
@@ -15,21 +15,43 @@
 </head>
 <body>
 
-<!-- 広い画面の左メニュー（HUBと同じ並び） -->
+<!-- 左端のアイコン列（HUBと同じ） -->
+<nav class="rail" aria-label="アプリ">
+  <button class="rail-btn" data-go="home"><span class="ri" style="--c:#4f7df3"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg></span><span>ホーム</span></button>
+  <button class="rail-btn" data-go="tasks"><span class="ri" style="--c:#4f7df3"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/></svg></span><span>タスク</span><i class="rb" id="rbTasks"></i></button>
+  <button class="rail-btn" data-go="daily"><span class="ri" style="--c:#4f7df3"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></span><span>日報</span><i class="rb" id="rbDaily"></i></button>
+  <div class="rail-sep"></div>
+  <button class="rail-btn" data-go="boss"><span class="ri" style="--c:#e5a23a"><svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg></span><span>冒険</span><i class="rb" id="rbBoss"></i></button>
+  <button class="rail-btn" data-go="trophy"><span class="ri" style="--c:#9b7be8"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3"/><path d="M12 13v4M8.5 20h7"/></svg></span><span>実績</span></button>
+</nav>
+
+<!-- 2段目のメニュー -->
 <aside class="side" aria-label="メニュー">
   <div class="side-brand"><span class="logo-tile">LQ</span><b>LIFE QUEST</b></div>
-  <button class="side-new" data-act="sheet"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>記録する<kbd>N</kbd></button>
+  <div class="side-tools">
+    <button class="side-search" data-act="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4"/></svg>検索<kbd>⌘K</kbd></button>
+    <button class="side-plus" data-act="quick" aria-label="クイック操作"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  </div>
   <nav class="side-nav">
-    <button data-go="home" class="active"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>ホーム<span class="count" id="navHome"></span></button>
-    <button data-go="boss"><svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg>冒険<span class="count" id="navBoss"></span></button>
-    <button data-go="book"><svg viewBox="0 0 24 24"><path d="M5 4h9a4 4 0 0 1 4 4v12H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/></svg>日記<span class="count" id="navBook"></span></button>
-    <button data-go="trophy"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3"/><path d="M12 13v4M8.5 20h7"/></svg>実績<span class="count" id="navTrophy"></span></button>
+    <button data-go="home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>ホーム</button>
+    <button data-go="remind"><svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z"/></svg>日次リマインド<span class="count" id="navRemind"></span></button>
+    <button data-go="tasks"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/></svg>タスク<span class="count" id="navTasks"></span></button>
+    <button data-go="daily"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>日報<span class="count" id="navDaily"></span></button>
+    <div class="side-sec">冒険</div>
+    <button data-go="boss"><svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg>ボス・宝箱・ミニゲーム<span class="count" id="navBoss"></span></button>
+    <button data-go="trophy"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M12 13v4M8.5 20h7"/></svg>実績<span class="count" id="navTrophy"></span></button>
+    <button data-go="album"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M21 17l-5-5-9 7"/></svg>思い出<span class="count" id="navAlbum"></span></button>
+    <div class="side-sec">今日の記録</div>
+    <div id="navCats"></div>
   </nav>
-  <div class="side-foot" id="onboardSide"></div>
+  <div class="side-foot">
+    <div id="onboardSide"></div>
+    <div class="me" id="me"></div>
+  </div>
 </aside>
 
 <header class="topbar">
-  <div class="crumb"><span class="crumb-ic"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg></span><b id="crumb">ホーム</b></div>
+  <div class="crumb"><span class="crumb-ic"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg></span><span id="crumb"></span></div>
   <nav class="datepill" aria-label="日付">
     <button id="prevDay" aria-label="前の日"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
     <button id="dateLabel" class="date-text"></button>
@@ -37,91 +59,90 @@
   </nav>
   <div class="top-right">
     <span class="net" id="netState" hidden></span>
-    <button id="soundBtn" class="ghost-btn" aria-label="効果音"></button>
-    <button class="ghost-btn" data-act="help">使い方</button>
+    <button class="ghost-btn icon-only" data-act="search" aria-label="検索"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4"/></svg></button>
+    <button class="ghost-btn" data-act="help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg>ヘルプ</button>
   </div>
 </header>
 
 <main id="app">
   <!-- ホーム -->
   <section class="tab" data-tab="home">
-    <section class="greet reveal">
-      <div class="greet-row"><span class="greet-ic">LQ</span><h1 id="greet"></h1></div>
-      <div class="purpose" id="purpose"></div>
+    <section class="greet">
+      <div class="greet-row"><span class="greet-ic"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg></span><h1 id="greet"></h1></div>
       <div class="shortcuts" id="shortcuts"></div>
     </section>
-
-    <article class="next reveal" id="nextAction"></article>
-
-    <div class="onboard-mobile reveal" id="onboardMobile"></div>
-
-    <section class="status reveal">
-      <div class="lv"><span class="label">LEVEL</span><b class="num" id="lvNum">1</b></div>
-      <div class="status-main">
-        <div class="status-head"><span id="charTitle"></span><span id="streakText" class="sub"></span></div>
-        <div class="lv-progress"><i id="lvProg"></i></div>
-        <div class="stats" id="stats"></div>
-      </div>
-      <div class="hp"><div class="hp-head"><span class="label">ENERGY</span><span id="hpText" class="num"></span></div><div class="segbar" id="hpBar"></div><div class="eparts" id="energyParts"></div></div>
-    </section>
-
-
+    <div class="onboard-mobile" id="onboardMobile"></div>
     <div class="home-grid">
       <div class="col">
-        <article class="card advice reveal" id="adviceCard"></article>
-        <article class="card briefing reveal" id="briefing"></article>
-        <article class="card mainq reveal" id="mainQuest"></article>
-        <article class="snap reveal" id="todayPhoto"></article>
+        <article class="card" id="statusCard"></article>
+        <article class="card" id="memoCard"></article>
+        <article class="card" id="briefing"></article>
+        <article class="card" id="adviceCard"></article>
+        <article class="card" id="todayPhoto"></article>
       </div>
       <div class="col">
-        <article class="card panel reveal" id="dailyPanel"></article>
-        <article class="card nutrition-card reveal" id="nutrition"></article>
-        <article class="card panel reveal" id="entriesPanel"></article>
+        <article class="card" id="nextAction"></article>
+        <article class="card" id="dailyPanel"></article>
+        <article class="card" id="taskPanel"></article>
+        <article class="card" id="nutrition"></article>
+        <article class="card" id="entriesPanel"></article>
       </div>
     </div>
   </section>
 
-  <!-- 冒険 -->
-  <section class="tab" data-tab="boss" hidden>
-    <div class="page-head reveal"><h1>冒険</h1><p class="sub">毎日の宝箱・今週のボス・ミニゲーム</p></div>
-    <div class="sec-head reveal"><h2>ログインボーナス</h2><span id="loginStreak" class="num sub"></span></div>
-    <article class="card reveal" id="loginCard"></article>
-    <div class="sec-head reveal"><h2>今週のボス</h2></div>
-    <article class="card boss reveal" id="bossCard"></article>
-    <div class="sec-head reveal"><h2>ミニゲーム</h2></div>
-    <article class="card game-card reveal" id="gameCard"></article>
-    <div class="sec-head reveal"><h2>月の大魔王</h2></div>
-    <article class="card reveal" id="raidCard"></article>
+  <!-- 日次リマインド -->
+  <section class="tab" data-tab="remind" hidden>
+    <div class="subtabs" id="remindTabs"></div>
+    <div id="remindBody"></div>
   </section>
 
-  <!-- 日記 -->
-  <section class="tab" data-tab="book" hidden>
-    <div class="page-head reveal"><h1>日記</h1><p class="sub">その日の出来事・写真・コーチの振り返り</p></div>
-    <article class="card review reveal" id="reviewCard"></article>
-    <div id="onThisDay"></div>
-    <div class="sec-head reveal"><h2>思い出のアルバム</h2><span id="albumCount" class="num sub"></span></div>
-    <div class="album reveal" id="album"></div>
-    <div class="sec-head reveal"><h2>記録の推移</h2><span class="sub">30日</span></div>
-    <article class="card charts reveal" id="charts"></article>
-    <div class="sec-head reveal"><h2>これまでの日々</h2></div>
-    <div id="history" class="card list-card"></div>
+  <!-- タスク -->
+  <section class="tab" data-tab="tasks" hidden>
+    <div class="toolbar" id="taskBar"></div>
+    <div class="board" id="board"></div>
+  </section>
+
+  <!-- 日報 -->
+  <section class="tab" data-tab="daily" hidden>
+    <div class="subtabs" id="dailyTabs"></div>
+    <div id="dailyBody"></div>
+  </section>
+
+  <!-- 冒険 -->
+  <section class="tab" data-tab="boss" hidden>
+    <div class="sec-head"><h2>ログインボーナス</h2><span id="loginStreak" class="sub"></span></div>
+    <article class="card" id="loginCard"></article>
+    <div class="sec-head"><h2>今週のボス</h2></div>
+    <article class="card boss" id="bossCard"></article>
+    <div class="sec-head"><h2>ミニゲーム</h2></div>
+    <article class="card game-card" id="gameCard"></article>
+    <div class="sec-head"><h2>今月の目標</h2></div>
+    <article class="card" id="raidCard"></article>
   </section>
 
   <!-- 実績 -->
   <section class="tab" data-tab="trophy" hidden>
-    <div class="page-head reveal"><h1>実績</h1><p class="sub">続けた証</p></div>
-    <div class="sec-head reveal"><h2>解除した実績</h2><span id="achCount" class="num sub"></span></div>
-    <div class="ach-grid reveal" id="achGrid"></div>
+    <div class="sec-head"><h2>実績</h2><span id="achCount" class="sub"></span></div>
+    <div class="ach-grid" id="achGrid"></div>
+  </section>
+
+  <!-- 思い出 -->
+  <section class="tab" data-tab="album" hidden>
+    <div id="onThisDay"></div>
+    <div class="sec-head"><h2>思い出のアルバム</h2><span id="albumCount" class="sub"></span></div>
+    <div class="album" id="album"></div>
+    <div class="sec-head"><h2>記録の推移</h2><span class="sub">30日</span></div>
+    <article class="card charts" id="charts"></article>
   </section>
 </main>
 
 <!-- スマホの下のメニュー -->
 <nav class="tabbar" aria-label="メニュー">
-  <button data-go="home" class="active"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span>ホーム</span></button>
+  <button data-go="home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span>ホーム</span></button>
+  <button data-go="tasks"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/></svg><span>タスク</span><i class="dot" id="dotTasks"></i></button>
+  <button class="fab" data-act="quick" aria-label="クイック操作"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button data-go="daily"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg><span>日報</span><i class="dot" id="dotDaily"></i></button>
   <button data-go="boss"><svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg><span>冒険</span><i class="dot" id="dotBoss"></i></button>
-  <button class="fab" data-act="sheet" aria-label="記録する"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
-  <button data-go="book"><svg viewBox="0 0 24 24"><path d="M5 4h9a4 4 0 0 1 4 4v12H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/></svg><span>日記</span></button>
-  <button data-go="trophy"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3"/><path d="M12 13v4M8.5 20h7"/></svg><span>実績</span></button>
 </nav>
 
 <!-- 記録シート -->
@@ -136,7 +157,7 @@
   <div class="chips" id="quickChips"></div>
   <div class="sheet-foot">
     <span class="sub" id="aiHint"></span>
-    <button type="submit" class="btn gold" id="submitBtn">記録する</button>
+    <button type="submit" class="btn primary" id="submitBtn">記録する</button>
   </div>
 </form>
 
@@ -145,6 +166,7 @@
 <div class="chest-layer" id="chestLayer" hidden></div>
 <div class="game-layer" id="gameLayer" hidden></div>
 <div class="help-layer" id="helpLayer" hidden></div>
+<div class="overlay" id="overlay" hidden></div>
 <div id="toasts" aria-live="polite"></div>
 <div id="modal" hidden></div>
 <canvas id="fx" aria-hidden="true"></canvas>

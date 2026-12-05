@@ -1,7 +1,7 @@
 // LIFE QUEST のサービスワーカー
 // Macにつながらないときも、画面（と最後に見た写真）をiPhoneの中から出す。
 // 画面のファイルは「まずMacに取りに行き、だめならiPhoneの控え」を使う（直した版がすぐ届くように）。
-const CACHE = 'lq-shell-20261205154426';
+const CACHE = 'lq-shell-20261205155810';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'icon.svg', 'manifest.webmanifest', 'config.js'];
 
 self.addEventListener('install', (e) => {

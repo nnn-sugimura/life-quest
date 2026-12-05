@@ -2,7 +2,7 @@
 // 記録は非公開リポジトリ（既定 nnn-sugimura/life-quest-data）の log/YYYY-MM.json と meta.json に置く。
 // 書き込みは「操作（op）」として iPhone に貯め、GitHub の最新に重ねてから送る（オフラインでも記録できる）。
 import { parseText } from './lib/parser.mjs';
-import { buildState, todayLocal, mergeConfig, mergeByName, emptyDay, previewLines, rollReward } from './lib/state.mjs';
+import { buildState, todayLocal, addDays as addDaysLocal, mergeConfig, mergeByName, emptyDay, previewLines, rollReward } from './lib/state.mjs';
 
 const LS_TOKEN = 'lq-gh-token';
 const LS_REPO = 'lq-gh-repo';
@@ -21,6 +21,8 @@ export const status = { online: true, pendingOps: 0, pendingPhotos: 0 };
 export const settings = {
   get token() { return localStorage.getItem(LS_TOKEN) || ''; },
   get repo() { return localStorage.getItem(LS_REPO) || 'nnn-sugimura/life-quest-data'; },
+  // お試しモード：GitHubに送らず、この端末の中だけで動く（画面の確認用。URLに ?demo=1）
+  get demo() { return localStorage.getItem('lq-demo') === '1' || new URLSearchParams(location.search).has('demo'); },
   save(token, repo) { localStorage.setItem(LS_TOKEN, token.trim()); if (repo) localStorage.setItem(LS_REPO, repo.trim()); },
   clear() { localStorage.removeItem(LS_TOKEN); },
 };
@@ -120,6 +122,31 @@ function applyOp(files, op) {
     case 'photoDel': day.photos = (day.photos || []).filter((p) => p.id !== op.id); break;
     case 'login': if (!day.login) day.login = op.login; break;
     case 'game': { const g = day.games?.issen || { best: 0, plays: 0 }; day.games = { ...(day.games || {}), issen: { best: Math.max(g.best, op.score), plays: g.plays + 1, last: op.score } }; break; }
+    case 'task': {
+      const m = ensureMeta(files); m.tasks ||= [];
+      if (op.action === 'add') { if (!m.tasks.some((t) => t.id === op.task.id)) m.tasks.push(op.task); }
+      else if (op.action === 'update') m.tasks = m.tasks.map((t) => (t.id === op.task.id ? { ...t, ...op.task } : t));
+      else if (op.action === 'del') m.tasks = m.tasks.filter((t) => t.id !== op.task.id);
+      break;
+    }
+    case 'memo': {
+      const m = ensureMeta(files); m.memos ||= [];
+      if (op.action === 'add') { if (!m.memos.some((x) => x.id === op.memo.id)) m.memos.push(op.memo); }
+      else if (op.action === 'toggle') m.memos = m.memos.map((x) => (x.id === op.memo.id ? { ...x, done: !x.done } : x));
+      else if (op.action === 'del') m.memos = m.memos.filter((x) => x.id !== op.memo.id);
+      break;
+    }
+    case 'report': {
+      const r = day.review || {};
+      day.review = { ...r, hitokoto: op.hitokoto, values: op.values, text: op.text, tomorrow: op.tomorrow, rest: op.rest, at: op.at,
+        ...(op.submit ? { submittedAt: op.at } : {}), ...(op.coach ? { requested: true, coach: null } : {}) };
+      if (op.coach) ensureMeta(files).jobs.night = { date: op.date, state: 'running', at: op.at };
+      const m = ensureMeta(files); m.tasks ||= [];
+      for (const t of op.newTasks || []) if (!m.tasks.some((x) => x.id === t.id)) m.tasks.push(t);
+      break;
+    }
+    case 'weekly': { const m = ensureMeta(files); m.weekly ||= {}; m.weekly[op.week] = { good: op.good, bad: op.bad, next: op.next, at: op.at }; break; }
+    case 'growth': { const m = ensureMeta(files); m.growth ||= {}; m.growth[op.month] = { grew: op.grew, stuck: op.stuck, next: op.next, goal: op.goal, at: op.at }; break; }
     case 'req':
       day.requests = { ...(day.requests || {}), [op.kind]: op.at };
       if (op.kind === 'morning') delete day.morning;
@@ -142,6 +169,13 @@ function stateFor(view) {
   const days = allDays(files);
   const pending = days.filter((d) => d.date >= todayLocal(cfg.dayStartHour).slice(0, 8)).reduce((a, d) => a + d.entries.filter((e) => e.pending).length, 0);
   const st = buildState({ days, cfg, view, presets: Object.keys(dict.presets), jobs: meta.jobs || {}, ai: { enabled: true, pending, lastError: meta.jobs?.lastError || lastError } });
+  st.tasks = (meta.tasks || []).slice().sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
+  st.memos = meta.memos || [];
+  st.weekly = meta.weekly || {};
+  st.growth = meta.growth || {};
+  // 未提出の日報（記録のある日のうち、直近14日で提出していない日。今日は含めない）
+  const first = days.find((d) => d.entries?.length)?.date;
+  st.unsubmitted = days.filter((d) => first && d.date >= first && d.date < st.today && d.date >= addDaysLocal(st.today, -14) && !d.review?.submittedAt && !d.review?.rest).map((d) => d.date);
   st.sync = { pendingOps: ops.length, pendingPhotos: status.pendingPhotos, online: status.online, hasToken: !!settings.token, repo: settings.repo };
   return st;
 }
@@ -308,7 +342,36 @@ export async function handle(path, method = 'GET', body = {}) {
     return stateFor(today);
   }
   if (u.pathname === '/api/game') { push({ t: 'game', date: today, score: Math.max(0, Math.min(999, Math.floor(Number(body.score) || 0))) }); return stateFor(today); }
+  if (u.pathname === '/api/task') {
+    if (method === 'DELETE') { push({ t: 'task', action: 'del', task: { id: body.id } }); return stateFor(body.date); }
+    if (body.id) { push({ t: 'task', action: 'update', task: { ...body.patch, id: body.id, ...(body.patch?.status === 'done' ? { doneAt: now() } : {}) } }); return stateFor(body.date); }
+    const title = String(body.title || '').trim();
+    if (!title) throw new Error('タスク名を入れてください');
+    push({ t: 'task', action: 'add', task: { id: newId(), title, status: body.status || 'todo', due: body.due || null, tag: body.tag || '', priority: body.priority || 'mid', createdAt: now() } });
+    return stateFor(body.date);
+  }
+  if (u.pathname === '/api/memo') {
+    if (body.action === 'add') { const text = String(body.text || '').trim(); if (text) push({ t: 'memo', action: 'add', memo: { id: newId(), text, done: false, at: now() } }); }
+    else push({ t: 'memo', action: body.action, memo: { id: body.id } });
+    return stateFor(body.date);
+  }
+  if (u.pathname === '/api/report') {
+    const date = dateOf(body.date);
+    const tomorrow = String(body.tomorrow || '').split('\n').map((x) => x.trim()).filter(Boolean);
+    const newTasks = body.submit && body.toTasks ? tomorrow.map((t) => ({ id: newId(), title: t, status: 'todo', due: addDaysLocal(date, 1), tag: '日報から', priority: 'mid', createdAt: now() })) : [];
+    push({ t: 'report', date, hitokoto: String(body.hitokoto || ''), values: body.values || [], text: String(body.text || ''), tomorrow, rest: !!body.rest, submit: !!body.submit, coach: !!body.coach, newTasks, at: now() });
+    return stateFor(date);
+  }
+  if (u.pathname === '/api/weekly') { push({ t: 'weekly', week: body.week, good: String(body.good || ''), bad: String(body.bad || ''), next: String(body.next || ''), at: now() }); return stateFor(body.date); }
+  if (u.pathname === '/api/growth') { push({ t: 'growth', month: body.month, grew: String(body.grew || ''), stuck: String(body.stuck || ''), next: String(body.next || ''), goal: String(body.goal || ''), at: now() }); return stateFor(body.date); }
   if (u.pathname === '/api/advice') { push({ t: 'req', date: today, kind: 'advice', at: now() }); return stateFor(today); }
   if (u.pathname === '/api/morning') { push({ t: 'req', date: dateOf(body.date), kind: 'morning', at: now() }); return stateFor(body.date); }
   throw new Error('この操作はまだ使えません');
+}
+
+// ⌘K の検索：これまでの記録の中から探す
+export function searchEntries(q) {
+  const out = [];
+  for (const d of allDays(current()).reverse()) for (const e of d.entries) if (String(e.raw).includes(q)) out.push({ date: d.date, raw: e.raw });
+  return out.slice(0, 40);
 }
