@@ -1169,4 +1169,5 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && st
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (!GH) refreshOutbox().then(() => flushOutbox());
-load().catch((e) => { document.body.insertAdjacentHTML('afterbegin', `<div class="card" style="margin:24px">読み込めませんでした：${esc(e.message)}</div>`); });
+load().catch((e) => {
+  if (GH && !backend?.settings.token) return; document.body.insertAdjacentHTML('afterbegin', `<div class="card" style="margin:24px">読み込めませんでした：${esc(e.message)}</div>`); });
