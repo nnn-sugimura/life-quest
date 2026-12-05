@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#161618">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="LIFE QUEST">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<title>LIFE QUEST</title>
+</head>
+<body>
+
+<!-- 広い画面の左メニュー（HUBと同じ並び） -->
+<aside class="side" aria-label="メニュー">
+  <div class="side-brand"><span class="logo-tile">LQ</span><b>LIFE QUEST</b></div>
+  <button class="side-new" data-act="sheet"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>記録する<kbd>N</kbd></button>
+  <nav class="side-nav">
+    <button data-go="home" class="active"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>ホーム<span class="count" id="navHome"></span></button>
+    <button data-go="boss"><svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg>冒険<span class="count" id="navBoss"></span></button>
+    <button data-go="book"><svg viewBox="0 0 24 24"><path d="M5 4h9a4 4 0 0 1 4 4v12H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/></svg>日記<span class="count" id="navBook"></span></button>
+    <button data-go="trophy"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3"/><path d="M12 13v4M8.5 20h7"/></svg>実績<span class="count" id="navTrophy"></span></button>
+  </nav>
+  <div class="side-foot" id="onboardSide"></div>
+</aside>
+
+<header class="topbar">
+  <div class="crumb"><span class="crumb-ic"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg></span><b id="crumb">ホーム</b></div>
+  <nav class="datepill" aria-label="日付">
+    <button id="prevDay" aria-label="前の日"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button id="dateLabel" class="date-text"></button>
+    <button id="nextDay" aria-label="次の日"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  </nav>
+  <div class="top-right">
+    <span class="net" id="netState" hidden></span>
+    <button id="soundBtn" class="ghost-btn" aria-label="効果音"></button>
+    <button class="ghost-btn" data-act="help">使い方</button>
+  </div>
+</header>
+
+<main id="app">
+  <!-- ホーム -->
+  <section class="tab" data-tab="home">
+    <section class="greet reveal">
+      <div class="greet-row"><span class="greet-ic">LQ</span><h1 id="greet"></h1></div>
+      <div class="shortcuts" id="shortcuts"></div>
+    </section>
+
+    <article class="next reveal" id="nextAction"></article>
+
+    <div class="onboard-mobile reveal" id="onboardMobile"></div>
+
+    <section class="status reveal">
+      <div class="lv"><span class="label">LEVEL</span><b class="num" id="lvNum">1</b></div>
+      <div class="status-main">
+        <div class="status-head"><span id="charTitle"></span><span id="streakText" class="sub"></span></div>
+        <div class="lv-progress"><i id="lvProg"></i></div>
+        <div class="stats" id="stats"></div>
+      </div>
+      <div class="hp"><div class="hp-head"><span class="label">HP</span><span id="hpText" class="num"></span></div><div class="segbar" id="hpBar"></div></div>
+    </section>
+
+
+    <div class="home-grid">
+      <div class="col">
+        <article class="card advice reveal" id="adviceCard"></article>
+        <article class="card briefing reveal" id="briefing"></article>
+        <article class="card mainq reveal" id="mainQuest"></article>
+        <article class="snap reveal" id="todayPhoto"></article>
+      </div>
+      <div class="col">
+        <article class="card panel reveal" id="dailyPanel"></article>
+        <article class="card nutrition-card reveal" id="nutrition"></article>
+        <article class="card panel reveal" id="entriesPanel"></article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 冒険 -->
+  <section class="tab" data-tab="boss" hidden>
+    <div class="page-head reveal"><h1>冒険</h1><p class="sub">毎日の宝箱・今週のボス・ミニゲーム</p></div>
+    <div class="sec-head reveal"><h2>ログインボーナス</h2><span id="loginStreak" class="num sub"></span></div>
+    <article class="card reveal" id="loginCard"></article>
+    <div class="sec-head reveal"><h2>今週のボス</h2></div>
+    <article class="card boss reveal" id="bossCard"></article>
+    <div class="sec-head reveal"><h2>ミニゲーム</h2></div>
+    <article class="card game-card reveal" id="gameCard"></article>
+    <div class="sec-head reveal"><h2>月の大魔王</h2></div>
+    <article class="card reveal" id="raidCard"></article>
+  </section>
+
+  <!-- 日記 -->
+  <section class="tab" data-tab="book" hidden>
+    <div class="page-head reveal"><h1>日記</h1><p class="sub">その日の出来事・写真・コーチの振り返り</p></div>
+    <article class="card review reveal" id="reviewCard"></article>
+    <div id="onThisDay"></div>
+    <div class="sec-head reveal"><h2>思い出のアルバム</h2><span id="albumCount" class="num sub"></span></div>
+    <div class="album reveal" id="album"></div>
+    <div class="sec-head reveal"><h2>記録の推移</h2><span class="sub">30日</span></div>
+    <article class="card charts reveal" id="charts"></article>
+    <div class="sec-head reveal"><h2>これまでの日々</h2></div>
+    <div id="history" class="card list-card"></div>
+  </section>
+
+  <!-- 実績 -->
+  <section class="tab" data-tab="trophy" hidden>
+    <div class="page-head reveal"><h1>実績</h1><p class="sub">続けた証</p></div>
+    <div class="sec-head reveal"><h2>解除した実績</h2><span id="achCount" class="num sub"></span></div>
+    <div class="ach-grid reveal" id="achGrid"></div>
+  </section>
+</main>
+
+<!-- スマホの下のメニュー -->
+<nav class="tabbar" aria-label="メニュー">
+  <button data-go="home" class="active"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span>ホーム</span></button>
+  <button data-go="boss"><svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg><span>冒険</span><i class="dot" id="dotBoss"></i></button>
+  <button class="fab" data-act="sheet" aria-label="記録する"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button data-go="book"><svg viewBox="0 0 24 24"><path d="M5 4h9a4 4 0 0 1 4 4v12H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/></svg><span>日記</span></button>
+  <button data-go="trophy"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3"/><path d="M12 13v4M8.5 20h7"/></svg><span>実績</span></button>
+</nav>
+
+<!-- 記録シート -->
+<div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
+<form class="sheet" id="logForm" aria-hidden="true">
+  <div class="sheet-grip"></div>
+  <div class="sheet-head"><h3>何を記録しますか？</h3><span class="sub" id="sheetDate"></span></div>
+  <div class="cats" id="cats"></div>
+  <div class="helper" id="helper"></div>
+  <textarea id="logText" rows="3" placeholder="上から項目を選ぶか、そのまま書いてもOK"></textarea>
+  <div class="preview" id="preview"></div>
+  <div class="chips" id="quickChips"></div>
+  <div class="sheet-foot">
+    <span class="sub" id="aiHint"></span>
+    <button type="submit" class="btn gold" id="submitBtn">記録する</button>
+  </div>
+</form>
+
+<input type="file" id="photoInput" accept="image/*" hidden>
+<div class="viewer" id="viewer" hidden></div>
+<div class="chest-layer" id="chestLayer" hidden></div>
+<div class="game-layer" id="gameLayer" hidden></div>
+<div class="help-layer" id="helpLayer" hidden></div>
+<div id="toasts" aria-live="polite"></div>
+<div id="modal" hidden></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<script src="config.js"></script>
+<script src="app.js" type="module"></script>
+</body>
+</html>

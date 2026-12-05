@@ -1,0 +1,314 @@
+// GitHub だけで動かすときの裏方（iPhone の中で動く）。
+// 記録は非公開リポジトリ（既定 nnn-sugimura/life-quest-data）の log/YYYY-MM.json と meta.json に置く。
+// 書き込みは「操作（op）」として iPhone に貯め、GitHub の最新に重ねてから送る（オフラインでも記録できる）。
+import { parseText } from './lib/parser.mjs';
+import { buildState, todayLocal, mergeConfig, mergeByName, emptyDay, previewLines, rollReward } from './lib/state.mjs';
+
+const LS_TOKEN = 'lq-gh-token';
+const LS_REPO = 'lq-gh-repo';
+const LS_SNAP = 'lq-gh-snap';
+const LS_OPS = 'lq-gh-ops';
+const API = 'https://api.github.com';
+
+let seed = null;
+let snap = { files: {} }; // path -> { sha, data }
+let ops = [];
+let lastPull = 0;
+let syncing = null;
+let lastError = null;
+export const status = { online: true, pendingOps: 0, pendingPhotos: 0 };
+
+export const settings = {
+  get token() { return localStorage.getItem(LS_TOKEN) || ''; },
+  get repo() { return localStorage.getItem(LS_REPO) || 'nnn-sugimura/life-quest-data'; },
+  save(token, repo) { localStorage.setItem(LS_TOKEN, token.trim()); if (repo) localStorage.setItem(LS_REPO, repo.trim()); },
+  clear() { localStorage.removeItem(LS_TOKEN); },
+};
+
+// ── base64（日本語を壊さない）──
+const enc = (str) => { const b = new TextEncoder().encode(str); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
+const dec = (b64) => { const s = atob(b64.replace(/\n/g, '')); const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i += 1) b[i] = s.charCodeAt(i); return new TextDecoder().decode(b); };
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const newId = () => [...crypto.getRandomValues(new Uint8Array(5))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+async function gh(path, opts = {}) {
+  const res = await fetch(`${API}/repos/${settings.repo}/${path}`, {
+    ...opts,
+    headers: { Authorization: `Bearer ${settings.token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(opts.headers || {}) },
+  });
+  return res;
+}
+
+// ── 写真の控え（送る前の写真と、見た写真）──
+const idb = (() => {
+  let p = null;
+  const open = () => (p ||= new Promise((res, rej) => { const r = indexedDB.open('lifequest-gh', 1); r.onupgradeneeded = () => r.result.createObjectStore('photos', { keyPath: 'key' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+  const run = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction('photos', mode); const req = fn(t.objectStore('photos')); t.oncomplete = () => res(req?.result); t.onerror = () => rej(t.error); }); };
+  return { get: (k) => run('readonly', (s) => s.get(k)), put: (v) => run('readwrite', (s) => s.put(v)), del: (k) => run('readwrite', (s) => s.delete(k)), all: () => run('readonly', (s) => s.getAll()) };
+})();
+
+// ── 読み込み ──
+function loadLocal() {
+  try { snap = JSON.parse(localStorage.getItem(LS_SNAP) || '{"files":{}}'); } catch { snap = { files: {} }; }
+  try { ops = JSON.parse(localStorage.getItem(LS_OPS) || '[]'); } catch { ops = []; }
+  status.pendingOps = ops.length;
+}
+function saveLocal() {
+  try { localStorage.setItem(LS_SNAP, JSON.stringify(snap)); } catch { /* 容量 */ }
+  localStorage.setItem(LS_OPS, JSON.stringify(ops));
+  status.pendingOps = ops.length;
+}
+
+export async function init() {
+  const base = new URL('.', import.meta.url);
+  const [config, foods, exercises] = await Promise.all(['config', 'foods', 'exercises'].map((n) => fetch(new URL(`seed/${n}.json`, base)).then((r) => r.json())));
+  seed = { config, foods: foods.foods, exercises: exercises.exercises };
+  loadLocal();
+  status.pendingPhotos = (await idb.all().catch(() => [])).filter((x) => x.pending).length;
+}
+
+const monthPath = (date) => `log/${date.slice(0, 7)}.json`;
+
+// 「GitHubの最新」＋「まだ送っていない操作」= いま見えている姿
+function current() {
+  const files = clone(snap.files);
+  for (const op of ops) applyOp(files, op);
+  return files;
+}
+function allDays(files) {
+  const days = [];
+  for (const [p, f] of Object.entries(files)) if (p.startsWith('log/')) for (const d of Object.values(f.data.days || {})) days.push(d);
+  return days.sort((a, b) => a.date.localeCompare(b.date));
+}
+const metaOf = (files) => files['meta.json']?.data || { foods: [], presets: {}, config: {}, jobs: {} };
+
+function ensureDay(files, date) {
+  const p = monthPath(date);
+  files[p] ||= { sha: null, data: { days: {} } };
+  files[p].data.days[date] ||= emptyDay(date);
+  return files[p].data.days[date];
+}
+function ensureMeta(files) {
+  files['meta.json'] ||= { sha: null, data: { foods: [], presets: {}, config: {}, jobs: {} } };
+  const m = files['meta.json'].data;
+  m.foods ||= []; m.presets ||= {}; m.config ||= {}; m.jobs ||= {};
+  return m;
+}
+
+// 操作を記録ファイルに当てる（GitHubの最新に何度当てても同じ結果になるように書く）
+function applyOp(files, op) {
+  const day = op.date ? ensureDay(files, op.date) : null;
+  switch (op.t) {
+    case 'log':
+      for (const e of op.entries) if (!day.entries.some((x) => x.id === e.id)) day.entries.push(e);
+      if (op.main) day.main = op.main;
+      if (op.mainDone && day.main) day.main.done = true;
+      for (const p of op.presets || []) ensureMeta(files).presets[p.name] = p.text;
+      break;
+    case 'del': day.entries = day.entries.filter((e) => e.id !== op.id); break;
+    case 'main':
+      if (op.clear) day.main = null;
+      else if (op.title) day.main = { title: op.title, stat: op.stat || 'life', done: false };
+      else if (op.toggle && day.main) day.main.done = op.done;
+      break;
+    case 'review':
+      day.review = { ...(day.review || {}), text: op.text, at: op.at, requested: !!op.coach, coach: op.coach ? null : (day.review?.coach || null) };
+      if (op.coach) ensureMeta(files).jobs.night = { date: op.date, state: 'running', at: op.at };
+      break;
+    case 'photo': day.photos ||= []; if (!day.photos.some((p) => p.id === op.photo.id)) day.photos.push(op.photo); break;
+    case 'photoCap': day.photos = (day.photos || []).map((p) => (p.id === op.id ? { ...p, caption: op.caption } : p)); break;
+    case 'photoDel': day.photos = (day.photos || []).filter((p) => p.id !== op.id); break;
+    case 'login': if (!day.login) day.login = op.login; break;
+    case 'game': { const g = day.games?.issen || { best: 0, plays: 0 }; day.games = { ...(day.games || {}), issen: { best: Math.max(g.best, op.score), plays: g.plays + 1, last: op.score } }; break; }
+    case 'req':
+      day.requests = { ...(day.requests || {}), [op.kind]: op.at };
+      if (op.kind === 'morning') delete day.morning;
+      ensureMeta(files).jobs[op.kind] = { date: op.date, state: 'running', at: op.at };
+      break;
+    default: break;
+  }
+}
+
+function context(files) {
+  const meta = metaOf(files);
+  const cfg = mergeConfig(seed.config, meta.config);
+  const dict = { foods: mergeByName(seed.foods, meta.foods), exercises: mergeByName(seed.exercises, meta.exercises), presets: meta.presets || {} };
+  return { meta, cfg, dict };
+}
+
+function stateFor(view) {
+  const files = current();
+  const { meta, cfg, dict } = context(files);
+  const days = allDays(files);
+  const pending = days.filter((d) => d.date >= todayLocal(cfg.dayStartHour).slice(0, 8)).reduce((a, d) => a + d.entries.filter((e) => e.pending).length, 0);
+  const st = buildState({ days, cfg, view, presets: Object.keys(dict.presets), jobs: meta.jobs || {}, ai: { enabled: true, pending, lastError: meta.jobs?.lastError || lastError } });
+  st.sync = { pendingOps: ops.length, pendingPhotos: status.pendingPhotos, online: status.online, hasToken: !!settings.token, repo: settings.repo };
+  return st;
+}
+
+function push(op) { ops.push(op); saveLocal(); kick(); }
+
+// ── GitHubとの同期 ──
+async function pull(force = false) {
+  if (!settings.token) return;
+  if (!force && Date.now() - lastPull < 15000) return;
+  lastPull = Date.now();
+  const list = await gh('contents/log');
+  if (list.status === 401 || list.status === 403) throw new Error('鍵（トークン）が使えません。設定し直してください');
+  const entries = list.ok ? await list.json() : [];
+  const want = [...entries.filter((x) => x.name.endsWith('.json')).map((x) => ({ path: `log/${x.name}`, sha: x.sha }))];
+  const metaRes = await gh('contents/meta.json');
+  if (metaRes.ok) { const j = await metaRes.json(); if (snap.files['meta.json']?.sha !== j.sha) snap.files['meta.json'] = { sha: j.sha, data: JSON.parse(dec(j.content)) }; }
+  for (const w of want) {
+    if (snap.files[w.path]?.sha === w.sha) continue;
+    const r = await gh(`contents/${w.path}`);
+    if (r.ok) { const j = await r.json(); snap.files[w.path] = { sha: j.sha, data: JSON.parse(dec(j.content)) }; }
+  }
+  saveLocal();
+}
+
+async function putFile(path, data, sha, message) {
+  const body = { message, content: enc(JSON.stringify(data, null, 1)), ...(sha ? { sha } : {}) };
+  const r = await gh(`contents/${path}`, { method: 'PUT', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } });
+  if (r.status === 409 || r.status === 422) return { conflict: true };
+  if (!r.ok) throw new Error(`保存に失敗しました（${r.status}）`);
+  const j = await r.json();
+  return { sha: j.content.sha };
+}
+
+async function flushOps() {
+  for (let attempt = 0; attempt < 4 && ops.length; attempt += 1) {
+    await pull(true);
+    const sending = ops.slice();
+    const files = clone(snap.files);
+    const before = JSON.stringify(files);
+    for (const op of sending) applyOp(files, op);
+    const changed = Object.keys(files).filter((p) => JSON.stringify(files[p].data) !== JSON.stringify(JSON.parse(before)[p]?.data));
+    let conflict = false;
+    for (const p of changed) {
+      const r = await putFile(p, files[p].data, snap.files[p]?.sha, `LIFE QUEST: ${sending.map((o) => o.t).join(',')}`.slice(0, 70));
+      if (r.conflict) { conflict = true; break; }
+      snap.files[p] = { sha: r.sha, data: files[p].data };
+    }
+    if (conflict) { lastPull = 0; continue; }
+    ops = ops.slice(sending.length);
+    saveLocal();
+  }
+}
+
+async function flushPhotos() {
+  const all = await idb.all().catch(() => []);
+  for (const p of all.filter((x) => x.pending)) {
+    const body = { message: `写真 ${p.key}`, content: p.b64 };
+    const r = await gh(`contents/photos/${p.key}.jpg`, { method: 'PUT', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } });
+    if (r.ok || r.status === 422) await idb.put({ ...p, pending: false });
+    else if (r.status >= 500 || r.status === 0) break;
+  }
+  status.pendingPhotos = (await idb.all().catch(() => [])).filter((x) => x.pending).length;
+}
+
+export function kick() {
+  if (!settings.token) return Promise.resolve();
+  if (syncing) return syncing;
+  syncing = (async () => {
+    try {
+      await flushPhotos();
+      if (ops.length) await flushOps(); else await pull();
+      status.online = true; lastError = null;
+    } catch (e) {
+      status.online = !(e instanceof TypeError); // TypeError = 通信できない
+      if (!(e instanceof TypeError)) lastError = String(e.message || e);
+    } finally { syncing = null; }
+  })();
+  return syncing;
+}
+setInterval(() => { if (ops.length || status.pendingPhotos) kick(); }, 20000);
+addEventListener('online', () => kick());
+
+// ── 写真を出す ──
+const urlCache = new Map();
+export async function photoObjectUrl(date, id) {
+  const key = `${date}/${id}`;
+  if (urlCache.has(key)) return urlCache.get(key);
+  let blob = null;
+  const local = await idb.get(key).catch(() => null);
+  if (local?.b64) blob = await (await fetch(`data:image/jpeg;base64,${local.b64}`)).blob();
+  if (!blob && settings.token) {
+    const r = await gh(`contents/photos/${key}.jpg`, { headers: { Accept: 'application/vnd.github.raw' } });
+    if (r.ok) {
+      blob = await r.blob();
+      const b64 = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); });
+      await idb.put({ key, b64, pending: false }).catch(() => {});
+    }
+  }
+  if (!blob) return '';
+  const url = URL.createObjectURL(blob);
+  urlCache.set(key, url);
+  return url;
+}
+
+// ── 画面からの呼び出し（Macのサーバーと同じ形で返す）──
+export async function handle(path, method = 'GET', body = {}) {
+  const u = new URL(path, 'https://x');
+  const files = current();
+  const { cfg, dict } = context(files);
+  const today = todayLocal(cfg.dayStartHour);
+  const dateOf = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || '') ? d : today);
+  const now = () => new Date().toISOString();
+
+  if (u.pathname === '/api/state') {
+    kick();
+    return stateFor(u.searchParams.get('date'));
+  }
+  if (u.pathname === '/api/preview') return { lines: previewLines(parseText(String(body.text || ''), dict)) };
+  if (u.pathname === '/api/log') {
+    const date = dateOf(body.date);
+    const parsed = parseText(String(body.text || ''), dict);
+    const op = { t: 'log', date, entries: [], presets: [], at: now() };
+    const messages = [];
+    for (const p of parsed) {
+      if (p.cmd === 'preset') { op.presets.push({ name: p.name, text: p.text }); messages.push(`「${p.name}」を登録しました`); continue; }
+      if (p.cmd === 'main') { op.main = { title: p.title, stat: p.stat, done: false }; messages.push('メインクエストを受けました'); continue; }
+      if (p.cmd === 'mainDone') { op.mainDone = true; messages.push('メインクエスト達成'); continue; }
+      if (p.cmd === 'expand') continue;
+      const e = { id: newId(), ts: body.ts || now(), raw: p.raw, kind: p.kind, stat: p.stat, data: p.data, source: 'input' };
+      if ((p.kind === 'food' && p.data.items.some((i) => !i.known)) || p.kind === 'note') e.pending = true;
+      op.entries.push(e);
+    }
+    push(op);
+    return { ...stateFor(date), messages };
+  }
+  if (u.pathname === '/api/entry' && method === 'DELETE') { push({ t: 'del', date: dateOf(body.date), id: body.id }); return stateFor(body.date); }
+  if (u.pathname === '/api/main') {
+    const date = dateOf(body.date);
+    const cur = ensureDay(clone(files), date).main;
+    push({ t: 'main', date, title: body.title, stat: body.stat, toggle: !!body.toggle, done: cur ? !cur.done : false, clear: !!body.clear });
+    return stateFor(date);
+  }
+  if (u.pathname === '/api/review') { push({ t: 'review', date: dateOf(body.date), text: String(body.text || '').trim(), coach: !!body.coach, at: now() }); return stateFor(body.date); }
+  if (u.pathname === '/api/photo' && method === 'POST') {
+    const date = dateOf(body.date);
+    const m = String(body.data || '').match(/^data:image\/jpeg;base64,(.+)$/);
+    if (!m) throw new Error('写真を読み込めませんでした');
+    const id = newId();
+    await idb.put({ key: `${date}/${id}`, b64: m[1], pending: true });
+    status.pendingPhotos += 1;
+    push({ t: 'photo', date, photo: { id, caption: String(body.caption || '').slice(0, 200), ts: body.ts || now(), w: body.w || null, h: body.h || null } });
+    return stateFor(date);
+  }
+  if (u.pathname === '/api/photo' && method === 'PATCH') { push({ t: 'photoCap', date: dateOf(body.date), id: body.id, caption: String(body.caption || '').slice(0, 200) }); return stateFor(body.date); }
+  if (u.pathname === '/api/photo' && method === 'DELETE') { push({ t: 'photoDel', date: dateOf(body.date), id: body.id }); return stateFor(body.date); }
+  if (u.pathname === '/api/login') {
+    const st = stateFor(today);
+    if (!st.todayLogin) {
+      const streak = (st.character.loginStreak || 0) + 1;
+      const streakDay = ((streak - 1) % 7) + 1;
+      push({ t: 'login', date: today, login: { at: now(), streakDay, reward: rollReward(st.stats, streakDay === 7) } });
+    }
+    return stateFor(today);
+  }
+  if (u.pathname === '/api/game') { push({ t: 'game', date: today, score: Math.max(0, Math.min(999, Math.floor(Number(body.score) || 0))) }); return stateFor(today); }
+  if (u.pathname === '/api/advice') { push({ t: 'req', date: today, kind: 'advice', at: now() }); return stateFor(today); }
+  if (u.pathname === '/api/morning') { push({ t: 'req', date: dateOf(body.date), kind: 'morning', at: now() }); return stateFor(body.date); }
+  throw new Error('この操作はまだ使えません');
+}

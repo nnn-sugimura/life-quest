@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180">
+  <rect width="180" height="180" rx="40" fill="#0f0f0e"/>
+  <path d="M90 34 L138 62 L138 118 L90 146 L42 118 L42 62 Z" fill="none" stroke="#c9a46a" stroke-width="3"/>
+  <text x="90" y="112" text-anchor="middle" font-family="Helvetica Neue, Arial" font-weight="200" font-size="64" fill="#ece8df">LQ</text>
+</svg>

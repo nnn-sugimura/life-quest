@@ -1,0 +1,205 @@
+{
+  "_note": "初期設定。上書きしたい値だけ データの置き場/config.json に書く。中身はTWC事典 第1巻（8週間プログラム）にもとづく",
+  "playerName": "杉村",
+  "dayStartHour": 4,
+  "morningTime": "06:30",
+  "nightTime": "22:30",
+  "bodyWeightKg": 68,
+  "hasScale": false,
+  "targets": {
+    "kcal": 2200,
+    "protein": 120,
+    "fat": 60,
+    "carbs": 260
+  },
+  "stats": {
+    "body": {
+      "name": "体力",
+      "color": "#ff7a45"
+    },
+    "mind": {
+      "name": "知力",
+      "color": "#5aa9ff"
+    },
+    "life": {
+      "name": "生活力",
+      "color": "#4ade80"
+    }
+  },
+  "dailies": [
+    {
+      "id": "morning",
+      "stat": "body",
+      "title": "朝イチの小さな負荷",
+      "desc": "起きてすぐ外を歩く・冷水シャワー・億劫なこと1分（スマホより先に）",
+      "xp": 20
+    },
+    {
+      "id": "walk",
+      "stat": "body",
+      "title": "歩く",
+      "desc": "自分の平均＋5〜10%。早歩きを少し混ぜる",
+      "xp": 25
+    },
+    {
+      "id": "salt",
+      "stat": "body",
+      "title": "水と塩",
+      "desc": "白湯に塩を入れて1日3回・合計10g",
+      "xp": 20
+    },
+    {
+      "id": "read",
+      "stat": "mind",
+      "title": "本を読む",
+      "desc": "1ページでもOK。古典がおすすめ",
+      "xp": 15
+    },
+    {
+      "id": "breath",
+      "stat": "mind",
+      "title": "呼吸・瞑想",
+      "desc": "呼吸法か瞑想を5分（5秒吸って5秒吐く）",
+      "xp": 20
+    },
+    {
+      "id": "reflect",
+      "stat": "mind",
+      "title": "日報（事実と解釈）",
+      "desc": "今日あったことを、事実と解釈に分けて書く",
+      "xp": 20
+    },
+    {
+      "id": "cook",
+      "stat": "life",
+      "title": "自炊する",
+      "desc": "質の良い素材で1食つくる",
+      "xp": 20
+    },
+    {
+      "id": "night",
+      "stat": "life",
+      "title": "夜の引き算",
+      "desc": "照明を落とす・スマホを離す",
+      "xp": 15
+    }
+  ],
+  "perfectThreshold": 6,
+  "bosses": [
+    {
+      "id": "w1",
+      "week": 1,
+      "name": "見えない習慣",
+      "theme": "WEEK1 現状把握",
+      "stat": "body",
+      "metric": "walkDays",
+      "target": 5,
+      "unit": "日 歩く",
+      "xp": 150,
+      "shape": "ghost",
+      "tip": "生活を変えずに、まず歩数と食事を観測する。そのうえで歩数を5〜10%だけ増やす"
+    },
+    {
+      "id": "w2",
+      "week": 2,
+      "name": "白い誘惑",
+      "theme": "WEEK2 食事の型（守）",
+      "stat": "body",
+      "metric": "saltDays",
+      "target": 5,
+      "unit": "日 水と塩",
+      "xp": 150,
+      "shape": "slime",
+      "tip": "糖質を抑えて脂質を使う型を1〜2週間そのまま守る。水と塩（10g）を忘れない"
+    },
+    {
+      "id": "w3",
+      "week": 3,
+      "name": "錆びた工場",
+      "theme": "WEEK3 ミトコンドリア強化",
+      "stat": "body",
+      "metric": "hiitCount",
+      "target": 2,
+      "unit": "回 HIIT",
+      "xp": 150,
+      "shape": "ogre",
+      "tip": "HIIT（20秒動く＋10秒休む×6〜8）を週2回、終わったら瞑想5分。きつい時は事実と解釈を分ける"
+    },
+    {
+      "id": "w4",
+      "week": 4,
+      "name": "過剰の霧",
+      "theme": "WEEK4 引き算",
+      "stat": "mind",
+      "metric": "fastCount",
+      "target": 1,
+      "unit": "回 24時間断食",
+      "xp": 180,
+      "shape": "mimic",
+      "tip": "24時間の断食を1回（塩はいつもより2〜3g多く）。スマホは見えない場所へ。読書は1〜10ページ"
+    },
+    {
+      "id": "w5",
+      "week": 5,
+      "name": "浅い呼吸",
+      "theme": "WEEK5 呼吸",
+      "stat": "mind",
+      "metric": "breathDays",
+      "target": 5,
+      "unit": "日 呼吸ワーク",
+      "xp": 150,
+      "shape": "ghost",
+      "tip": "朝と寝る前に1分間の呼吸数を数える（理想は5〜6回）。鼻呼吸・舌を上あごに"
+    },
+    {
+      "id": "w6",
+      "week": 6,
+      "name": "重い体",
+      "theme": "WEEK6 発汗と質",
+      "stat": "body",
+      "metric": "sweatCount",
+      "target": 2,
+      "unit": "回 発汗有酸素",
+      "xp": 150,
+      "shape": "ogre",
+      "tip": "40〜45秒動いて15〜20秒休むを20〜30分、週2回。調味料を1つ良いものに替える"
+    },
+    {
+      "id": "w7",
+      "week": 7,
+      "name": "鈍った感性",
+      "theme": "WEEK7 芸術とヨガ",
+      "stat": "mind",
+      "metric": "artYoga",
+      "target": 3,
+      "unit": "回 ヨガ・芸術",
+      "xp": 150,
+      "shape": "griffon",
+      "tip": "ヨガで「今」に戻る。美術館やまちの芸術に触れて、感じたことを書く"
+    },
+    {
+      "id": "w8",
+      "week": 8,
+      "name": "止まらない思考",
+      "theme": "WEEK8 間（ま）",
+      "stat": "mind",
+      "metric": "meditateDays",
+      "target": 5,
+      "unit": "日 瞑想",
+      "xp": 200,
+      "shape": "slime",
+      "tip": "毎日30分の瞑想。デジタルを大きく減らし、空いた余白で「間」を味わう"
+    }
+  ],
+  "raid": {
+    "name": "8週間の大魔王",
+    "metric": "perfectDays",
+    "target": 15,
+    "unit": "日 パーフェクト",
+    "xp": 450
+  },
+  "stepsDefault": 6000,
+  "saltTargetG": 10,
+  "eggTarget": 4,
+  "programStart": null
+}
