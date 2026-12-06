@@ -171,6 +171,7 @@ function render() {
   renderMemories();
   renderTrophies();
   renderTasks();
+  renderRecipes();
   renderRemind();
   renderDaily();
   renderSheet();
@@ -178,7 +179,7 @@ function render() {
   hydratePhotos();
 }
 
-const TAB_NAME = { home: 'ホーム', remind: '日次リマインド', tasks: 'タスク', daily: '日報', boss: '冒険', trophy: '実績', album: '思い出' };
+const TAB_NAME = { home: 'ホーム', remind: '日次リマインド', tasks: 'タスク', daily: '日報', boss: '冒険', trophy: '実績', album: '思い出', recipes: 'レシピ帳' };
 const DAILY_SUB = { input: '入力', calendar: 'カレンダー', week: '振り返り', growth: '成長レポート', past: 'これまでの日報' };
 function renderTop() {
   $('#dateLabel').textContent = viewDate === state.today ? `今日・${fmtDate(viewDate)}` : fmtDate(viewDate);
@@ -254,7 +255,7 @@ const CATS = [
   { id: 'breath', name: '呼吸・瞑想', color: '#8b7cf0', tmpl: '呼吸法 5分', help: '<b>呼吸法か瞑想を5分</b>。5秒吸って5秒吐く／4-7-8呼吸。1分間の呼吸数も記録できます（安静時5〜6回が理想）。<br>例：<code>呼吸法 5分</code>　<code>瞑想 15分</code>　<code>呼吸数 8回</code>' },
   { id: 'read', name: '読書', color: '#4f8fe6', tmpl: '読書『』ページ', help: '<b>1ページでもOK</b>。古典がおすすめ。<br>例：<code>読書『老子』3ページ</code>　<code>読書 10分</code>' },
   { id: 'diary', name: '日報', color: '#9b7be8', tmpl: '振り返り: ', help: '<b>事実と解釈を分けて書く</b>。「もう無理」は解釈、「心拍が上がっていた」は事実。<br>例：<code>振り返り: HIIT中に心拍が上がった（事実）。無理だと思った（解釈）</code>　長く書くなら「日記」タブへ' },
-  { id: 'cook', name: '自炊', color: '#2fa8a0', tmpl: '自炊した', help: '<b>質の良い素材で1食</b>。「自炊した」だけでもOK。<br>例：<code>自炊 夜 鮭1切れ 味噌汁 ご飯150g</code>' },
+  { id: 'cook', name: '自炊', color: '#2fa8a0', tmpl: '自炊した', help: '<b>質の良い素材で1食</b>。「自炊した」だけでもOK。下の<b>レシピ帳のボタン</b>を押すと、料理名つきで1タップで記録できます。<br>例：<code>自炊 夜 鮭1切れ 味噌汁 ご飯150g</code>' },
   { id: 'night', name: '夜の引き算', color: '#5b6b8c', tmpl: '照明を落とした', help: '<b>照明をロウソク1本くらいまで落とす・スマホを離す</b>。スクリーンタイムも記録できます。<br>例：<code>照明を落とした</code>　<code>スマホを玄関に置いた</code>　<code>スクリーンタイム 3時間</code>' },
   { id: 'sleep', name: '睡眠・体感', color: '#6e7fd1', tmpl: '寝た 0:00 起きた 7:00 エネルギー4', help: '<b>寝た時刻・起きた時刻・今の体感エネルギー（1〜5）</b>。今日のエネルギーの土台になります。昼や夜にも「エネルギー3」だけで書き足せます。<br>例：<code>寝た 0:30 起きた 7:00 エネルギー4</code><br>目安：5 みなぎる／4 良い／3 ふつう／2 だるい／1 空っぽ' },
   { id: 'photo', name: '写真', color: '#c9688a', tmpl: '', help: '<b>今日の一枚</b>。食事・景色・芸術、なんでも。' },
@@ -425,7 +426,7 @@ function entryText(e) {
     case 'reading': return [`読書${d.title ? `『${d.title}』` : ''}`, `${d.pages ? `${d.pages}ページ` : ''}${d.minutes ? ` ${d.minutes}分` : ''}` || '読書'];
     case 'reflection': return [d.text, d.tag];
     case 'expense': return [d.yen ? `${d.label}　${d.yen.toLocaleString()} 円` : '支出なし', '支出'];
-    case 'cooking': return ['自炊した', '暮らし'];
+    case 'cooking': return [d.recipeId || (d.label && d.label !== '自炊') ? `自炊：${d.label}` : '自炊した', d.recipeId ? 'レシピ帳から' : '暮らし'];
     case 'chore': return [d.label, '暮らし'];
     case 'salt': return [`白湯と塩 ${d.g}g${d.times > 1 ? `（${d.times}回）` : ''}`, '水と塩'];
     case 'morning': return [d.label, '朝イチの小さな負荷'];
@@ -831,6 +832,52 @@ function newTaskForm(status = 'todo') {
   setTimeout(() => $('#ntTitle')?.focus(), 50);
 }
 
+// ── レシピ帳（つくった料理を残し、1タップで自炊の記録にする）──
+let recipeQ = ''; let recipeTag = '';
+const fmtShort = (d) => { const x = new Date(`${d}T12:00:00+09:00`); return `${x.getMonth() + 1}/${x.getDate()}`; };
+function renderRecipes() {
+  const rs = state.recipes || [];
+  const tags = [...new Set(rs.flatMap((r) => r.tags || []))];
+  const q = recipeQ.trim();
+  const shown = rs.filter((r) => (!recipeTag || (r.tags || []).includes(recipeTag)) && (!q || [r.name, ...(r.tags || []), ...(r.ingredients || [])].join(' ').includes(q)));
+  const bar = $('#recipeBar'); if (!bar) return;
+  if (!bar.querySelector('#recipeQ')) {
+    bar.innerHTML = `<input class="in" id="recipeQ" placeholder="料理名・材料で探す（例：ラム、エビ、低温）" style="flex:1;min-width:180px"><button class="btn primary" data-act="recipe-new">＋ レシピを書く</button><div class="tagrow" id="recipeTags"></div>`;
+  }
+  $('#recipeTags').innerHTML = tags.length ? `<button class="tagchip ${recipeTag ? '' : 'on'}" data-rtag="">すべて ${rs.length}</button>${tags.map((t) => `<button class="tagchip ${recipeTag === t ? 'on' : ''}" data-rtag="${esc(t)}">${esc(t)}</button>`).join('')}` : '';
+  $('#recipeGrid').innerHTML = shown.map((r) => `<article class="rcard" data-recipe="${r.id}">
+      <div class="rc-top">${tileHtml('cook', '#2fa8a0')}<div class="rc-name"><b>${r.fav ? '<span class="star">★</span>' : ''}${esc(r.name)}</b><span class="sub">${r.cooked ? `${r.cooked}回つくった・最後 ${fmtShort(r.last)}` : 'まだつくっていない'}</span></div></div>
+      <div class="rc-ing">${(() => { const ing = (r.ingredients || []).filter((x) => !/^(たれ|湯)/.test(x)).map((x) => x.split(/\s/)[0].replace(/（.*?）/g, '')); return esc(ing.slice(0, 4).join('・') + (ing.length > 4 ? ' ほか' : '')); })()}</div>
+      <div class="rc-foot">${(r.tags || []).slice(0, 3).map((t) => `<span class="tag">${esc(t)}</span>`).join('')}<span class="grow"></span><button class="btn sm" data-cooked="${r.id}">今日つくった</button></div>
+    </article>`).join('') || `<div class="card empty">${rs.length ? '見つかりませんでした' : 'まだレシピがありません。「＋ レシピを書く」から1品目を残しましょう'}</div>`;
+}
+function openRecipe(id) {
+  const r = (state.recipes || []).find((x) => x.id === id); if (!r) return;
+  const L = $('#overlay'); L.hidden = false; L.dataset.mode = 'recipe';
+  const list = (xs, tag) => (xs || []).map((x) => `<${tag === 'ol' ? 'li' : 'li'}>${esc(x)}</li>`).join('');
+  L.innerHTML = `<div class="help-box recipe-box"><div class="card-head"><h2>${r.fav ? '<span class="star">★</span>' : ''}${esc(r.name)}</h2><button class="btn quiet sm" data-act="ov-close">閉じる</button></div>
+    <div class="rc-meta">${(r.tags || []).map((t) => `<span class="tag">${esc(t)}</span>`).join('')}${r.serves ? `<span class="sub">${esc(r.serves)}</span>` : ''}<span class="sub">${r.cooked ? `${r.cooked}回つくった・最後 ${fmtDate(r.last)}` : 'まだつくっていない'}</span></div>
+    <div class="cook-now"><span class="sub">つくったら記録（自炊クエストがクリアになります）</span><div class="seg">${['朝', '昼', '夜'].map((m) => `<button data-cooked="${r.id}" data-meal="${m}">${m}</button>`).join('')}<button data-cooked="${r.id}">今</button></div></div>
+    ${r.ingredients?.length ? `<h3 class="rh">材料</h3><ul class="r-ing">${list(r.ingredients)}</ul>` : ''}
+    ${r.steps?.length ? `<h3 class="rh">手順</h3><ol class="r-steps">${list(r.steps, 'ol')}</ol>` : ''}
+    ${r.tips?.length ? `<h3 class="rh">コツ</h3><ul class="r-tips">${list(r.tips)}</ul>` : ''}
+    ${r.source ? `<p class="sub" style="margin-top:10px">出典：${esc(r.source)}</p>` : ''}
+    <div class="actions"><button class="btn sm" data-recipe-fav="${r.id}" data-on="${r.fav ? '' : '1'}">${r.fav ? '★ お気に入りを外す' : '☆ お気に入り'}</button><span class="grow"></span><button class="btn sm" data-recipe-edit="${r.id}">編集</button><button class="btn sm danger" data-recipe-del="${r.id}">消す</button></div></div>`;
+}
+function recipeForm(id = null) {
+  const r = id ? (state.recipes || []).find((x) => x.id === id) : null;
+  const L = $('#overlay'); L.hidden = false; L.dataset.mode = 'recipe-form';
+  const v = (xs) => esc((xs || []).join('\n'));
+  L.innerHTML = `<div class="help-box recipe-box"><div class="card-head"><h2>${r ? 'レシピを直す' : 'レシピを書く'}</h2><button class="btn quiet sm" data-act="ov-close">閉じる</button></div>
+    <label class="fl">料理名<input class="in" id="rfName" value="${esc(r?.name || '')}" placeholder="例：鶏ももの低温調理 皮目焼き"></label>
+    <div class="fl-row"><label class="fl">タグ（空白区切り）<input class="in" id="rfTags" value="${esc((r?.tags || []).join(' '))}" placeholder="例：鶏 低温 主菜"></label><label class="fl">分量<input class="in" id="rfServes" value="${esc(r?.serves || '')}" placeholder="例：2人前"></label></div>
+    <label class="fl">材料（1行に1つ）<textarea id="rfIng" rows="5" placeholder="鶏もも（PL203） 500g&#10;塩 5g">${v(r?.ingredients)}</textarea></label>
+    <label class="fl">手順（1行に1つ）<textarea id="rfSteps" rows="6" placeholder="塩をふって30分おく&#10;低温調理 70℃ 40分">${v(r?.steps)}</textarea></label>
+    <label class="fl">コツ・注意（1行に1つ・任意）<textarea id="rfTips" rows="3">${v(r?.tips)}</textarea></label>
+    <div class="actions"><button class="btn primary" data-act="recipe-save" data-id="${r?.id || ''}">${r ? '保存する' : 'レシピ帳に入れる'}</button></div></div>`;
+  setTimeout(() => $('#rfName')?.focus(), 50);
+}
+
 // ── 日次リマインド（HUB：期限切れ・未入力）──
 function renderRemind() {
   const over = (state.tasks || []).filter((t) => t.status !== 'done' && t.due && t.due < state.today);
@@ -961,6 +1008,7 @@ const QA = [
   ['日報を書く', '振り返り・明日やること', () => { switchTab('daily'); dailySub = 'input'; renderDaily(); }],
   ['写真を残す', '今日の一枚', () => $('#photoInput').click()],
   ['AIに提案をもらう', '運動と食事・今の時点から', () => document.querySelector('[data-act="advice"]')?.click()],
+  ['レシピを見る・つくった', 'レシピ帳から1タップで記録', () => switchTab('recipes')],
 ];
 const QA_IC = '<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
 function openQuick() {
@@ -983,8 +1031,8 @@ function runSearch(q) {
   }
   for (const t of state.tasks || []) if (t.title.includes(q)) out.push({ d: t.due || '', t: `タスク：${t.title}`, task: true });
   for (const m of state.memos || []) if (m.text.includes(q)) out.push({ d: '', t: `重要事項：${m.text}` });
-  if (GH && backend?.searchEntries) for (const e of backend.searchEntries(q)) out.push({ d: e.date, t: `記録：${e.raw}` });
-  box.innerHTML = out.slice(0, 60).map((r) => `<button ${r.d ? `data-daily-date="${r.d}"` : r.task ? 'data-go="tasks"' : ''}><span class="d">${r.d ? fmtDate(r.d) : ''}</span><span>${hl(r.t)}</span></button>`).join('') || '<div class="empty">見つかりませんでした</div>';
+  if (GH && backend?.searchEntries) for (const e of backend.searchEntries(q)) out.push({ d: e.date, t: e.recipe ? e.raw : `記録：${e.raw}`, recipe: e.recipe });
+  box.innerHTML = out.slice(0, 60).map((r) => `<button ${r.recipe ? `data-recipe="${r.recipe}"` : r.d ? `data-daily-date="${r.d}"` : r.task ? 'data-go="tasks"' : ''}><span class="d">${r.d ? fmtDate(r.d) : ''}</span><span>${hl(r.t)}</span></button>`).join('') || '<div class="empty">見つかりませんでした</div>';
 }
 
 // ── 実績 ──
@@ -1006,6 +1054,7 @@ function renderNav() {
   set('#navBoss', state.loginClaimed ? '' : '<span class="badge alert">1</span>');
   set('#navTrophy', `${state.achievements.filter((x) => x.unlockedOn).length}`);
   set('#navAlbum', `${(state.album || []).length}`);
+  set('#navRecipes', `${(state.recipes || []).length || ''}`);
   const rb = (id, n) => { const el = $(id); if (!el) return; el.textContent = n || ''; el.classList.toggle('on', !!n); };
   rb('#rbTasks', over || 0); rb('#rbDaily', unsub || 0); rb('#rbBoss', state.loginClaimed ? 0 : 1);
   $('#dotTasks')?.classList.toggle('on', over > 0);
@@ -1043,7 +1092,9 @@ function renderSheet() {
   $('#cats').innerHTML = CATS.map((c) => `<button type="button" class="cat ${sheetCat === c.id ? 'on' : ''}" data-pick="${c.id}">${tileHtml(c.id, c.color)}${c.name}<span class="chk">${done[c.id] ? '済' : ''}</span></button>`).join('');
   const cat = CATS.find((c) => c.id === sheetCat);
   const hp = $('#helper'); hp.innerHTML = cat ? cat.help : ''; hp.classList.toggle('show', !!cat);
-  $('#quickChips').innerHTML = state.presets.map((p) => `<button type="button" data-fill="${esc(p)}" data-send="1">${esc(p)}</button>`).join('');
+  const recs = sheetCat === 'cook' ? (state.recipes || []).slice(0, 10) : [];
+  $('#quickChips').innerHTML = (recs.length ? `<span class="chips-label">レシピ帳から（押すとつくった記録）</span>${recs.map((r) => `<button type="button" class="rc-chip" data-cooked="${r.id}">${esc(r.name)}</button>`).join('')}<button type="button" class="rc-chip ghost" data-go="recipes">レシピ帳を開く</button>` : '')
+    + state.presets.map((p) => `<button type="button" data-fill="${esc(p)}" data-send="1">${esc(p)}</button>`).join('');
   const n = state.ai.pending;
   $('#aiHint').textContent = n ? `AIが ${n} 件を確認中` : (state.ai.lastError ? 'AIの確認に失敗（記録は残っています）' : '');
 }
@@ -1283,6 +1334,8 @@ document.addEventListener('click', async (ev) => {
   if (img) return openViewer(viewDate, img.dataset.view);
   const qrow = ev.target.closest('[data-quest]');
   if (qrow && !ev.target.closest('button')) { const id = qrow.dataset.quest; if (id === 'checkin') return openSheet(state.hasScale && state.day.metrics.weight == null ? 'body' : 'sleep'); return openSheet(QUEST_CAT[id]); }
+  const card = ev.target.closest('article[data-recipe]');
+  if (card && !ev.target.closest('button')) return openRecipe(card.dataset.recipe);
   const t = ev.target.closest('button, [data-date]');
   if (!t) return;
   const act = t.dataset.act;
@@ -1295,6 +1348,21 @@ document.addEventListener('click', async (ev) => {
     if (act === 'ov-close') { $('#overlay').hidden = true; return; }
     if (t.dataset.qa) { $('#overlay').hidden = true; return QA[Number(t.dataset.qa)][2](); }
     if (act === 'newtask') return newTaskForm(t.dataset.status || 'todo');
+    if (t.dataset.cooked) { $('#overlay').hidden = true; closeSheet(); const r = await api('/api/cooked', { method: 'POST', body: { id: t.dataset.cooked, meal: t.dataset.meal || '', date: viewDate } }); toast(r.messages?.[0] || '記録しました', '厨'); return apply(r, true); }
+    if (act === 'recipe-new') return recipeForm();
+    if (t.dataset.recipeEdit) return recipeForm(t.dataset.recipeEdit);
+    if (t.dataset.recipeFav) return apply(await api('/api/recipe', { method: 'POST', body: { id: t.dataset.recipeFav, fav: !!t.dataset.on, onlyFav: true, date: viewDate } }), false), openRecipe(t.dataset.recipeFav);
+    if (t.dataset.recipeDel) { if (!confirm('このレシピを消しますか？（つくった記録は残ります）')) return; $('#overlay').hidden = true; return apply(await api('/api/recipe', { method: 'DELETE', body: { id: t.dataset.recipeDel, date: viewDate } }), false); }
+    if (act === 'recipe-save') {
+      const name = $('#rfName').value.trim(); if (!name) { $('#rfName').focus(); return; }
+      const body = { id: t.dataset.id || undefined, name, tags: $('#rfTags').value, serves: $('#rfServes').value, ingredients: $('#rfIng').value, steps: $('#rfSteps').value, tips: $('#rfTips').value, date: viewDate };
+      const r = await api('/api/recipe', { method: 'POST', body });
+      $('#overlay').hidden = true; toast(t.dataset.id ? 'レシピを直しました' : 'レシピ帳に入れました', '厨'); apply(r, false);
+      if (t.dataset.id) openRecipe(t.dataset.id);
+      return;
+    }
+    if (t.dataset.rtag !== undefined) { recipeTag = t.dataset.rtag; return renderRecipes(); }
+    if (t.dataset.recipe) { $('#overlay').hidden = true; if (page !== 'recipes') switchTab('recipes'); return openRecipe(t.dataset.recipe); }
     if (act === 'nt-save') { const title = $('#ntTitle').value.trim(); if (!title) return; $('#overlay').hidden = true; toast('タスクを作成しました', '✓'); return apply(await api('/api/task', { method: 'POST', body: { title, due: $('#ntDue').value || null, priority: $('#ntPrio').value, tag: $('#ntTag').value.trim(), status: t.dataset.status || 'todo', date: viewDate } }), false); }
     if (t.dataset.taskDone) { toast('タスク完了', '✓'); note(3); return apply(await api('/api/task', { method: 'POST', body: { id: t.dataset.taskDone, patch: { status: 'done' }, date: viewDate } }), false); }
     if (t.dataset.taskMove) { if (t.dataset.to === 'done') { toast('タスク完了', '✓'); note(3); } return apply(await api('/api/task', { method: 'POST', body: { id: t.dataset.taskMove, patch: { status: t.dataset.to }, date: viewDate } }), false); }
@@ -1332,7 +1400,7 @@ document.addEventListener('click', async (ev) => {
       return switchTab(it.go);
     }
     if (t.dataset.cat) return openSheet(t.dataset.cat);
-    if (t.dataset.go) return switchTab(t.dataset.go);
+    if (t.dataset.go) { if ($('#logForm').classList.contains('open')) closeSheet(); return switchTab(t.dataset.go); }
     if (t.dataset.fill !== undefined) {
       if (t.dataset.send) return submitLog(t.dataset.fill);
       const ta = $('#logText'); ta.value = (ta.value ? `${ta.value}\n` : '') + t.dataset.fill; ta.focus();
@@ -1383,10 +1451,10 @@ document.addEventListener('keydown', async (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); return openSearch(); }
   if (e.key === 'Escape' && !$('#overlay').hidden) { $('#overlay').hidden = true; return; }
   const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '');
-  if (!typing && !game.on && !$('#overlay').hidden && $('#overlay').dataset.mode === 'quick' && /^[1-8]$/.test(e.key)) { $('#overlay').hidden = true; return QA[Number(e.key) - 1][2](); }
+  if (!typing && !game.on && !$('#overlay').hidden && $('#overlay').dataset.mode === 'quick' && /^[1-9]$/.test(e.key)) { $('#overlay').hidden = true; return QA[Number(e.key) - 1][2](); }
   if (!typing && !game.on && e.key.toLowerCase() === 'c' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); return openQuick(); }
 });
-document.addEventListener('input', (e) => { if (e.target.id === 'sq') runSearch(e.target.value); if (['rpHito', 'rpText', 'rpTomorrow'].includes(e.target.id)) syncDraft(); });
+document.addEventListener('input', (e) => { if (e.target.id === 'recipeQ') { recipeQ = e.target.value; renderRecipes(); } if (e.target.id === 'sq') runSearch(e.target.value); if (['rpHito', 'rpText', 'rpTomorrow'].includes(e.target.id)) syncDraft(); });
 document.addEventListener('change', (e) => { if (e.target.id === 'rpToTasks') syncDraft(); });
 addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'n' && !e.metaKey && !e.ctrlKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') && !game.on) { e.preventDefault(); openSheet(); } });
 $('#logText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submitLog(e.target.value); } if (e.key === 'Escape') closeSheet(); });

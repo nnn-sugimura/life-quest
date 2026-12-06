@@ -145,6 +145,13 @@ function applyOp(files, op) {
       for (const t of op.newTasks || []) if (!m.tasks.some((x) => x.id === t.id)) m.tasks.push(t);
       break;
     }
+    case 'recipe': {
+      const m = ensureMeta(files); m.recipes ||= [];
+      if (op.action === 'add') { if (!m.recipes.some((r) => r.id === op.recipe.id)) m.recipes.push(op.recipe); }
+      else if (op.action === 'update') m.recipes = m.recipes.map((r) => (r.id === op.recipe.id ? { ...r, ...op.recipe } : r));
+      else if (op.action === 'del') m.recipes = m.recipes.filter((r) => r.id !== op.recipe.id);
+      break;
+    }
     case 'weekly': { const m = ensureMeta(files); m.weekly ||= {}; m.weekly[op.week] = { good: op.good, bad: op.bad, next: op.next, at: op.at }; break; }
     case 'growth': { const m = ensureMeta(files); m.growth ||= {}; m.growth[op.month] = { grew: op.grew, stuck: op.stuck, next: op.next, goal: op.goal, at: op.at }; break; }
     case 'req':
@@ -173,11 +180,24 @@ function stateFor(view) {
   st.memos = meta.memos || [];
   st.weekly = meta.weekly || {};
   st.growth = meta.growth || {};
+  st.recipes = recipeStats(meta.recipes || [], days);
   // 未提出の日報（記録のある日のうち、直近14日で提出していない日。今日は含めない）
   const first = days.find((d) => d.entries?.length)?.date;
   st.unsubmitted = days.filter((d) => first && d.date >= first && d.date < st.today && d.date >= addDaysLocal(st.today, -14) && !d.review?.submittedAt && !d.review?.rest).map((d) => d.date);
   st.sync = { pendingOps: ops.length, pendingPhotos: status.pendingPhotos, online: status.online, hasToken: !!settings.token, repo: settings.repo };
   return st;
+}
+
+// レシピごとに「何回つくったか・最後にいつ」を記録から数える（レシピの紐づけか、料理名が書いてある自炊）
+function recipeStats(recipes, days) {
+  return recipes.map((r) => {
+    const dates = [];
+    for (const d of days) {
+      const hit = d.entries.some((e) => e.kind === 'cooking' && (e.data?.recipeId === r.id || (!e.data?.recipeId && r.name && String(e.raw || '').includes(r.name))));
+      if (hit) dates.push(d.date);
+    }
+    return { ...r, cooked: dates.length, last: dates[dates.length - 1] || null };
+  }).sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (b.last || '').localeCompare(a.last || '') || a.name.localeCompare(b.name, 'ja'));
 }
 
 function push(op) { ops.push(op); saveLocal(); kick(); }
@@ -362,6 +382,38 @@ export async function handle(path, method = 'GET', body = {}) {
     push({ t: 'report', date, hitokoto: String(body.hitokoto || ''), values: body.values || [], text: String(body.text || ''), tomorrow, rest: !!body.rest, submit: !!body.submit, coach: !!body.coach, newTasks, at: now() });
     return stateFor(date);
   }
+  if (u.pathname === '/api/recipe') {
+    if (method === 'DELETE') { push({ t: 'recipe', action: 'del', recipe: { id: body.id } }); return stateFor(body.date); }
+    const lines = (v) => (Array.isArray(v) ? v : String(v || '').split('\n')).map((x) => String(x).trim()).filter(Boolean);
+    const r = { name: String(body.name || '').trim(), tags: lines(body.tags).flatMap((x) => x.split(/[、,\s]+/)).filter(Boolean), serves: String(body.serves || '').trim(),
+      ingredients: lines(body.ingredients), steps: lines(body.steps).map((x) => x.replace(/^\d+[.．)）]\s*/, '')), tips: lines(body.tips), source: String(body.source || '').trim(), updatedAt: now() };
+    if (body.fav !== undefined) r.fav = !!body.fav;
+    const exists = body.id && (metaOf(files).recipes || []).some((x) => x.id === body.id);
+    if (exists) {
+      const patch = body.onlyFav ? { id: body.id, fav: !!body.fav } : { ...r, id: body.id };
+      push({ t: 'recipe', action: 'update', recipe: patch });
+      return stateFor(body.date);
+    }
+    if (!r.name) throw new Error('料理名を入れてください');
+    push({ t: 'recipe', action: 'add', recipe: { ...r, id: body.id || newId(), createdAt: now() } });
+    return stateFor(body.date);
+  }
+  if (u.pathname === '/api/cooked') {
+    const date = dateOf(body.date);
+    const rec = (metaOf(files).recipes || []).find((r) => r.id === body.id);
+    if (!rec) throw new Error('レシピが見つかりません');
+    const meal = ['朝', '昼', '夜', '間食'].includes(body.meal) ? body.meal : '';
+    const parsed = parseText(`自炊 ${meal} ${rec.name}`, dict);
+    const entries = parsed.filter((p) => p.kind).map((p) => {
+      const e = { id: newId(), ts: body.ts || now(), raw: `自炊 ${meal ? `${meal} ` : ''}${rec.name}`, kind: p.kind, stat: p.stat, data: p.data, source: 'recipe' };
+      if (p.kind === 'cooking') e.data = { ...p.data, label: rec.name, recipeId: rec.id };
+      if (p.kind === 'food' && p.data.items.some((i) => !i.known)) { e.pending = true; e.data = { ...p.data, recipeId: rec.id, ingredients: rec.ingredients }; }
+      return e;
+    });
+    if (!entries.some((e) => e.kind === 'cooking')) entries.push({ id: newId(), ts: now(), raw: `自炊 ${rec.name}`, kind: 'cooking', stat: 'life', data: { label: rec.name, recipeId: rec.id }, source: 'recipe' });
+    push({ t: 'log', date, entries, presets: [], at: now() });
+    return { ...stateFor(date), messages: [`「${rec.name}」をつくった記録をしました`] };
+  }
   if (u.pathname === '/api/weekly') { push({ t: 'weekly', week: body.week, good: String(body.good || ''), bad: String(body.bad || ''), next: String(body.next || ''), at: now() }); return stateFor(body.date); }
   if (u.pathname === '/api/growth') { push({ t: 'growth', month: body.month, grew: String(body.grew || ''), stuck: String(body.stuck || ''), next: String(body.next || ''), goal: String(body.goal || ''), at: now() }); return stateFor(body.date); }
   if (u.pathname === '/api/advice') { push({ t: 'req', date: today, kind: 'advice', at: now() }); return stateFor(today); }
@@ -373,5 +425,6 @@ export async function handle(path, method = 'GET', body = {}) {
 export function searchEntries(q) {
   const out = [];
   for (const d of allDays(current()).reverse()) for (const e of d.entries) if (String(e.raw).includes(q)) out.push({ date: d.date, raw: e.raw });
+  for (const r of metaOf(current()).recipes || []) if ([r.name, ...(r.tags || []), ...(r.ingredients || [])].join(' ').includes(q)) out.unshift({ date: '', raw: `レシピ：${r.name}`, recipe: r.id });
   return out.slice(0, 40);
 }

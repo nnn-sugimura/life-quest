@@ -20,6 +20,7 @@
   <button class="rail-btn" data-go="home"><span class="ri" style="--c:#4f7df3"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg></span><span>ホーム</span></button>
   <button class="rail-btn" data-go="tasks"><span class="ri" style="--c:#4f7df3"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/></svg></span><span>タスク</span><i class="rb" id="rbTasks"></i></button>
   <button class="rail-btn" data-go="daily"><span class="ri" style="--c:#4f7df3"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></span><span>日報</span><i class="rb" id="rbDaily"></i></button>
+  <button class="rail-btn" data-go="recipes"><span class="ri" style="--c:#2fa8a0"><svg viewBox="0 0 24 24"><path d="M4 11h16v3a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6z"/><path d="M9 7c0-1 1-1.5 1-2.5M13 7c0-1 1-1.5 1-2.5"/></svg></span><span>レシピ</span></button>
   <div class="rail-sep"></div>
   <button class="rail-btn" data-go="boss"><span class="ri" style="--c:#e5a23a"><svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg></span><span>冒険</span><i class="rb" id="rbBoss"></i></button>
   <button class="rail-btn" data-go="trophy"><span class="ri" style="--c:#9b7be8"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3"/><path d="M12 13v4M8.5 20h7"/></svg></span><span>実績</span></button>
@@ -37,6 +38,7 @@
     <button data-go="remind"><svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z"/></svg>日次リマインド<span class="count" id="navRemind"></span></button>
     <button data-go="tasks"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/></svg>タスク<span class="count" id="navTasks"></span></button>
     <button data-go="daily"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>日報<span class="count" id="navDaily"></span></button>
+    <button data-go="recipes"><svg viewBox="0 0 24 24"><path d="M4 11h16v3a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6z"/><path d="M9 7c0-1 1-1.5 1-2.5M13 7c0-1 1-1.5 1-2.5"/></svg>レシピ帳<span class="count" id="navRecipes"></span></button>
     <div class="side-sec">冒険</div>
     <button data-go="boss"><svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg>ボス・宝箱・ミニゲーム<span class="count" id="navBoss"></span></button>
     <button data-go="trophy"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M12 13v4M8.5 20h7"/></svg>実績<span class="count" id="navTrophy"></span></button>
@@ -106,6 +108,12 @@
   <section class="tab" data-tab="daily" hidden>
     <div class="subtabs" id="dailyTabs"></div>
     <div id="dailyBody"></div>
+  </section>
+
+  <!-- レシピ帳 -->
+  <section class="tab" data-tab="recipes" hidden>
+    <div class="toolbar" id="recipeBar"></div>
+    <div class="recipe-grid" id="recipeGrid"></div>
   </section>
 
   <!-- 冒険 -->
