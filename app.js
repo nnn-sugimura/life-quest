@@ -1320,12 +1320,12 @@ function bodyLiveLine(fetched) {
   const h = backend?.health || {};
   if (backend?.settings.google) {
     const at = h.liveAt ? h.liveAt.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) : '';
-    return `<p class="sub">今日と昨日は Google から直接取り込み${at ? `（${esc(at)}）` : ''}。開いている間は5分ごとに更新。${h.liveError ? `<b>取り込みに失敗: ${esc(h.liveError)}</b>` : ''}</p>`;
+    return `<p class="sub">今日と昨日は Google から直接取り込み${at ? `（${esc(at)}）` : ''}。開いている間は1分ごとに更新。${h.liveError ? `<b>取り込みに失敗: ${esc(h.liveError)}</b>` : ''}</p>`;
   }
   return `<p class="sub">最終取り込み ${esc(fetched)}（1日4回：6・12・18・24時）。<button class="btn sm" data-act="google-connect">Google とつないで常に最新にする</button></p>`;
 }
-// 体のデータを開いている間は5分ごとに取り直す
-setInterval(() => { if (page === 'body' && !document.hidden) loadBody(true); }, 300000);
+// 体のデータを開いている間は1分ごとに取り直す
+setInterval(() => { if (page === 'body' && !document.hidden) loadBody(true); }, 60000);
 document.addEventListener('visibilitychange', () => { if (page === 'body' && !document.hidden) loadBody(); });
 async function loadBody(force = false) {
   if (!GH || !backend?.healthSummary || bodyLoading) return;

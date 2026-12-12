@@ -336,12 +336,16 @@ export const health = { live: false, liveAt: null, liveError: null };
 async function liveDays(force) {
   const c = settings.google;
   if (!c) return {};
-  if (!force && Date.now() - liveCache.at < 120000) return liveCache.days;
+  if (!force && Date.now() - liveCache.at < 50000) return liveCache.days;
   const core = await import('./lib/health-core.mjs');
   if (!gAccess || gAccess.expiresAt - Date.now() < 60000) gAccess = await core.accessToken(c);
-  const days = {};
-  for (const d of [core.jstDate(-1), core.jstDate(0)]) days[d] = (await core.fetchDay(gAccess.token, d)).summary;
-  liveCache = { at: Date.now(), days };
+  const today = core.jstDate(0), yday = core.jstDate(-1);
+  const days = { ...liveCache.days };
+  // 今日は毎回。昨日は10分に1回で足りる（1分ごとの取り直しを軽くする）
+  if (!days[yday] || Date.now() - (liveCache.ydayAt || 0) > 600000) { days[yday] = (await core.fetchDay(gAccess.token, yday)).summary; liveCache.ydayAt = Date.now(); }
+  days[today] = (await core.fetchDay(gAccess.token, today)).summary;
+  for (const k of Object.keys(days)) if (k !== today && k !== yday) delete days[k];
+  liveCache = { ...liveCache, at: Date.now(), days };
   return days;
 }
 export async function healthSummary(force = false) {
