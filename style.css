@@ -723,6 +723,11 @@ img.av { object-fit: cover; }
 .qa { display: grid; gap: 8px; } .qa-q { margin: 0; justify-self: end; max-width: 86%; background: rgba(242, 198, 106, .16); border-radius: 18px 18px 4px 18px; padding: 10px 14px; font-size: 14.5px; line-height: 1.6; }
 .qa-a { margin: 0; max-width: 92%; background: linear-gradient(180deg, #f4efe2, #e9e1cd); color: #23201a; border-radius: 18px 18px 18px 4px; padding: 14px 16px; font-size: 14.5px; line-height: 1.8; white-space: pre-wrap; } .qa-a.wait { opacity: .6; }
 
+.fgroups { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; } .fgroups button { border: 0; border-radius: 999px; min-height: 38px; background: rgba(255, 255, 255, .06); color: var(--ink-2); font-size: 13px; } .fgroups button.on { background: var(--sun); color: #2a1f06; font-weight: 600; }
+
+.fgroups { grid-template-columns: repeat(3, 1fr); }
+.fhow { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; } .fhow button { border: 0; border-radius: 999px; padding: 8px 14px; background: rgba(255, 255, 255, .06); color: var(--ink-2); font-size: 13px; } .fhow button.on { background: rgba(134, 217, 166, .25); color: var(--ink); box-shadow: inset 0 0 0 1.5px rgba(134, 217, 166, .7); }
+
 /* 写真・宝箱・ゲーム・ヘルプ */
 .viewer, .chest-layer, .game-layer, .help-layer { position: fixed; inset: 0; z-index: 66; }
 .viewer[hidden], .chest-layer[hidden], .game-layer[hidden], .help-layer[hidden] { display: none; }

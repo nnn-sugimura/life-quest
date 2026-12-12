@@ -1,5 +1,5 @@
 {
- "_note": "100gあたりの目安。日本食品標準成分表をもとにした概算。unit は「1個・1杯」などの1単位の重さ(g)",
+ "_note": "100gあたりの目安。日本食品標準成分表をもとにした概算。unit は「1個・1杯」などの1単位の重さ(g) ／ 2026-12-12: 手持ちの野菜と Horizon Farms の肉・魚を追加（product: true）。栄養は100gあたりの一般的な生の値で、商品ページの表示値ではない（目安）。",
  "foods": [
   {
    "name": "ご飯",
@@ -101,14 +101,17 @@
    "name": "さつまいも",
    "aliases": [
     "さつま芋",
-    "焼き芋"
+    "焼き芋",
+    "紅はるか"
    ],
    "kcal": 126,
    "p": 1.2,
    "f": 0.2,
    "c": 31.9,
    "unit": 200,
-   "unitName": "本"
+   "unitName": "本",
+   "group": "野菜",
+   "product": true
   },
   {
    "name": "じゃがいも",
@@ -121,7 +124,9 @@
    "f": 0.1,
    "c": 17.3,
    "unit": 150,
-   "unitName": "個"
+   "unitName": "個",
+   "group": "野菜",
+   "product": true
   },
   {
    "name": "鶏むね",
@@ -136,7 +141,8 @@
    "f": 1.9,
    "c": 0.1,
    "unit": 250,
-   "unitName": "枚"
+   "unitName": "枚",
+   "group": "肉と魚"
   },
   {
    "name": "鶏もも",
@@ -149,7 +155,8 @@
    "f": 5.0,
    "c": 0.0,
    "unit": 250,
-   "unitName": "枚"
+   "unitName": "枚",
+   "group": "肉と魚"
   },
   {
    "name": "ささみ",
@@ -161,7 +168,8 @@
    "f": 0.8,
    "c": 0.1,
    "unit": 50,
-   "unitName": "本"
+   "unitName": "本",
+   "group": "肉と魚"
   },
   {
    "name": "サラダチキン",
@@ -171,7 +179,8 @@
    "f": 1.5,
    "c": 0.5,
    "unit": 110,
-   "unitName": "個"
+   "unitName": "個",
+   "group": "肉と魚"
   },
   {
    "name": "豚ロース",
@@ -184,7 +193,8 @@
    "f": 19.2,
    "c": 0.2,
    "unit": 100,
-   "unitName": "枚"
+   "unitName": "枚",
+   "group": "肉と魚"
   },
   {
    "name": "豚ヒレ",
@@ -196,7 +206,8 @@
    "f": 3.7,
    "c": 0.3,
    "unit": 100,
-   "unitName": "枚"
+   "unitName": "枚",
+   "group": "肉と魚"
   },
   {
    "name": "牛もも",
@@ -209,7 +220,8 @@
    "f": 9.6,
    "c": 0.4,
    "unit": 100,
-   "unitName": "枚"
+   "unitName": "枚",
+   "group": "肉と魚"
   },
   {
    "name": "焼肉",
@@ -221,7 +233,8 @@
    "f": 35.0,
    "c": 0.3,
    "unit": 150,
-   "unitName": "人前"
+   "unitName": "人前",
+   "group": "肉と魚"
   },
   {
    "name": "サーモン",
@@ -234,7 +247,8 @@
    "f": 16.5,
    "c": 0.1,
    "unit": 80,
-   "unitName": "切れ"
+   "unitName": "切れ",
+   "group": "肉と魚"
   },
   {
    "name": "まぐろ",
@@ -247,7 +261,8 @@
    "f": 1.4,
    "c": 0.1,
    "unit": 80,
-   "unitName": "人前"
+   "unitName": "人前",
+   "group": "肉と魚"
   },
   {
    "name": "さば",
@@ -260,7 +275,8 @@
    "f": 16.8,
    "c": 0.3,
    "unit": 80,
-   "unitName": "切れ"
+   "unitName": "切れ",
+   "group": "肉と魚"
   },
   {
    "name": "刺身",
@@ -272,7 +288,8 @@
    "f": 4.0,
    "c": 0.1,
    "unit": 80,
-   "unitName": "人前"
+   "unitName": "人前",
+   "group": "肉と魚"
   },
   {
    "name": "寿司",
@@ -299,7 +316,9 @@
    "f": 10.2,
    "c": 0.4,
    "unit": 50,
-   "unitName": "個"
+   "unitName": "個",
+   "group": "ほか",
+   "product": true
   },
   {
    "name": "納豆",
@@ -400,7 +419,9 @@
    "f": 0.6,
    "c": 6.6,
    "unit": 100,
-   "unitName": "皿"
+   "unitName": "皿",
+   "group": "野菜",
+   "product": true
   },
   {
    "name": "キャベツ",
@@ -410,7 +431,9 @@
    "f": 0.2,
    "c": 5.2,
    "unit": 100,
-   "unitName": "皿"
+   "unitName": "皿",
+   "group": "野菜",
+   "product": true
   },
   {
    "name": "サラダ",
@@ -430,7 +453,9 @@
    "f": 0.1,
    "c": 4.7,
    "unit": 150,
-   "unitName": "個"
+   "unitName": "個",
+   "group": "野菜",
+   "product": true
   },
   {
    "name": "玉ねぎ",
@@ -442,7 +467,9 @@
    "f": 0.1,
    "c": 8.4,
    "unit": 200,
-   "unitName": "個"
+   "unitName": "個",
+   "group": "野菜",
+   "product": true
   },
   {
    "name": "もずく",
@@ -454,7 +481,9 @@
    "f": 0.1,
    "c": 1.4,
    "unit": 70,
-   "unitName": "パック"
+   "unitName": "パック",
+   "product": true,
+   "group": "ほか"
   },
   {
    "name": "アボカド",
@@ -577,7 +606,9 @@
    "f": 1.2,
    "c": 30.0,
    "unit": 250,
-   "unitName": "皿"
+   "unitName": "皿",
+   "product": true,
+   "group": "ほか"
   },
   {
    "name": "キムチ",
@@ -587,7 +618,9 @@
    "f": 0.1,
    "c": 5.2,
    "unit": 50,
-   "unitName": "皿"
+   "unitName": "皿",
+   "product": true,
+   "group": "ほか"
   },
   {
    "name": "ボーンブロス",
@@ -631,7 +664,9 @@
    "f": 0,
    "c": 81.9,
    "unit": 7,
-   "unitName": "さじ"
+   "unitName": "さじ",
+   "product": true,
+   "group": "ほか"
   },
   {
    "name": "バター",
@@ -643,7 +678,9 @@
    "f": 81.0,
    "c": 0.2,
    "unit": 10,
-   "unitName": "かけ"
+   "unitName": "かけ",
+   "product": true,
+   "group": "ほか"
   },
   {
    "name": "オリーブオイル",
@@ -655,7 +692,9 @@
    "f": 100,
    "c": 0,
    "unit": 13,
-   "unitName": "さじ"
+   "unitName": "さじ",
+   "product": true,
+   "group": "ほか"
   },
   {
    "name": "味噌",
@@ -667,7 +706,9 @@
    "f": 6.0,
    "c": 21.9,
    "unit": 18,
-   "unitName": "さじ"
+   "unitName": "さじ",
+   "product": true,
+   "group": "ほか"
   },
   {
    "name": "ナチュラルチーズ",
@@ -680,6 +721,840 @@
    "c": 1.5,
    "unit": 20,
    "unitName": "切れ"
+  },
+  {
+   "name": "鶏もも皮つき",
+   "aliases": [
+    "骨なし皮つきもも"
+   ],
+   "kcal": 190,
+   "p": 17,
+   "f": 14,
+   "c": 0,
+   "unit": 100,
+   "yomi": "とりももかわつき",
+   "group": "肉と魚",
+   "product": true,
+   "code": "PL203",
+   "url": "https://www.horizonfarms.jp/products/pl203"
+  },
+  {
+   "name": "骨つき鶏もも",
+   "aliases": [],
+   "kcal": 190,
+   "p": 17,
+   "f": 14,
+   "c": 0,
+   "unit": 100,
+   "yomi": "ほねつきとりもも",
+   "group": "肉と魚",
+   "product": true,
+   "code": "PL205",
+   "url": "https://www.horizonfarms.jp/products/pl205"
+  },
+  {
+   "name": "鶏もも皮なし",
+   "aliases": [
+    "骨なし皮なしもも"
+   ],
+   "kcal": 113,
+   "p": 19,
+   "f": 5,
+   "c": 0,
+   "unit": 100,
+   "yomi": "とりももかわなし",
+   "group": "肉と魚",
+   "product": true,
+   "code": "PL400",
+   "url": "https://www.horizonfarms.jp/products/pl400"
+  },
+  {
+   "name": "鶏むね皮つき",
+   "aliases": [],
+   "kcal": 133,
+   "p": 21,
+   "f": 6,
+   "c": 0,
+   "unit": 100,
+   "yomi": "とりむねかわつき",
+   "group": "肉と魚",
+   "product": true,
+   "code": "PL202",
+   "url": "https://www.horizonfarms.jp/products/pl202"
+  },
+  {
+   "name": "鶏むね皮なし",
+   "aliases": [
+    "むね肉角切り"
+   ],
+   "kcal": 105,
+   "p": 23,
+   "f": 2,
+   "c": 0,
+   "unit": 100,
+   "yomi": "とりむねかわなし",
+   "group": "肉と魚",
+   "product": true,
+   "code": "PL404",
+   "url": "https://www.horizonfarms.jp/products/pl404"
+  },
+  {
+   "name": "鶏むねひき肉",
+   "aliases": [
+    "鶏ひき肉"
+   ],
+   "kcal": 130,
+   "p": 21,
+   "f": 5,
+   "c": 0,
+   "unit": 100,
+   "yomi": "とりむねひきにく",
+   "group": "肉と魚",
+   "product": true,
+   "code": "PL206",
+   "url": "https://www.horizonfarms.jp/products/pl206"
+  },
+  {
+   "name": "手羽先",
+   "aliases": [],
+   "kcal": 207,
+   "p": 17,
+   "f": 16,
+   "c": 0,
+   "unit": 100,
+   "yomi": "てばさき",
+   "group": "肉と魚",
+   "product": true,
+   "code": "PL207",
+   "url": "https://www.horizonfarms.jp/products/pl207"
+  },
+  {
+   "name": "手羽中",
+   "aliases": [
+    "手羽元"
+   ],
+   "kcal": 189,
+   "p": 18,
+   "f": 13,
+   "c": 0,
+   "unit": 100,
+   "yomi": "てばなか",
+   "group": "肉と魚",
+   "product": true,
+   "code": "PL402",
+   "url": "https://www.horizonfarms.jp/products/pl402"
+  },
+  {
+   "name": "ドラムスティック",
+   "aliases": [],
+   "kcal": 170,
+   "p": 18,
+   "f": 11,
+   "c": 0,
+   "unit": 100,
+   "yomi": "どらむすてぃっく",
+   "group": "肉と魚",
+   "product": true,
+   "code": "PL204",
+   "url": "https://www.horizonfarms.jp/products/pl204"
+  },
+  {
+   "name": "ひざ軟骨",
+   "aliases": [],
+   "kcal": 100,
+   "p": 15,
+   "f": 4,
+   "c": 0,
+   "unit": 100,
+   "yomi": "ひざなんこつ",
+   "group": "肉と魚",
+   "product": true,
+   "code": "PL210",
+   "url": "https://www.horizonfarms.jp/products/pl210"
+  },
+  {
+   "name": "ヤゲン軟骨",
+   "aliases": [],
+   "kcal": 54,
+   "p": 12.5,
+   "f": 0.4,
+   "c": 0.4,
+   "unit": 100,
+   "yomi": "やげんなんこつ",
+   "group": "肉と魚",
+   "product": true,
+   "code": "PL211",
+   "url": "https://www.horizonfarms.jp/products/pl211"
+  },
+  {
+   "name": "ターキーレッグ",
+   "aliases": [
+    "七面鳥"
+   ],
+   "kcal": 140,
+   "p": 20,
+   "f": 7,
+   "c": 0,
+   "unit": 100,
+   "yomi": "たーきーれっぐ",
+   "group": "肉と魚",
+   "product": true,
+   "code": "PL304",
+   "url": "https://www.horizonfarms.jp/products/pl304"
+  },
+  {
+   "name": "ホキ",
+   "aliases": [
+    "ホキ切身"
+   ],
+   "kcal": 80,
+   "p": 17,
+   "f": 1.3,
+   "c": 0,
+   "unit": 100,
+   "yomi": "ほき",
+   "group": "肉と魚",
+   "product": true,
+   "code": "SF705",
+   "url": "https://www.horizonfarms.jp/products/sf705"
+  },
+  {
+   "name": "むきエビ",
+   "aliases": [
+    "えび",
+    "エビ"
+   ],
+   "kcal": 82,
+   "p": 18,
+   "f": 0.5,
+   "c": 0.3,
+   "unit": 100,
+   "yomi": "むきえび",
+   "group": "肉と魚",
+   "product": true,
+   "code": "SF760",
+   "url": "https://www.horizonfarms.jp/products/sf760"
+  },
+  {
+   "name": "生ソーセージ",
+   "aliases": [
+    "ソーセージ"
+   ],
+   "kcal": 290,
+   "p": 14,
+   "f": 26,
+   "c": 1,
+   "unit": 100,
+   "yomi": "なまそーせーじ",
+   "group": "肉と魚",
+   "product": true,
+   "code": "SS601",
+   "url": "https://www.horizonfarms.jp/products/ss601"
+  },
+  {
+   "name": "ミートボール",
+   "aliases": [],
+   "kcal": 230,
+   "p": 14,
+   "f": 17,
+   "c": 5,
+   "unit": 100,
+   "yomi": "みーとぼーる",
+   "group": "肉と魚",
+   "product": true,
+   "code": "PK390",
+   "url": "https://www.horizonfarms.jp/products/pk390"
+  },
+  {
+   "name": "ベーコン",
+   "aliases": [
+    "ベーコンビッツ"
+   ],
+   "kcal": 400,
+   "p": 13,
+   "f": 39,
+   "c": 0.3,
+   "unit": 100,
+   "yomi": "べーこん",
+   "group": "肉と魚",
+   "product": true
+  },
+  {
+   "name": "ラムショルダー",
+   "aliases": [
+    "ラム肩"
+   ],
+   "kcal": 214,
+   "p": 17,
+   "f": 17,
+   "c": 0.1,
+   "unit": 100,
+   "yomi": "らむしょるだー",
+   "group": "肉と魚",
+   "product": true,
+   "code": "LB240",
+   "url": "https://www.horizonfarms.jp/products/lb240"
+  },
+  {
+   "name": "ラムスペアリブ",
+   "aliases": [],
+   "kcal": 300,
+   "p": 15,
+   "f": 27,
+   "c": 0,
+   "unit": 100,
+   "yomi": "らむすぺありぶ",
+   "group": "肉と魚",
+   "product": true,
+   "code": "LB230",
+   "url": "https://www.horizonfarms.jp/products/lb230"
+  },
+  {
+   "name": "ラム中落カルビ",
+   "aliases": [
+    "ラムカルビ"
+   ],
+   "kcal": 320,
+   "p": 14,
+   "f": 30,
+   "c": 0,
+   "unit": 100,
+   "yomi": "らむなかおちかるび",
+   "group": "肉と魚",
+   "product": true,
+   "code": "LB256",
+   "url": "https://www.horizonfarms.jp/products/lb256"
+  },
+  {
+   "name": "ラムレバー",
+   "aliases": [],
+   "kcal": 130,
+   "p": 20,
+   "f": 5,
+   "c": 2,
+   "unit": 100,
+   "yomi": "らむればー",
+   "group": "肉と魚",
+   "product": true,
+   "code": "LB290",
+   "url": "https://www.horizonfarms.jp/products/lb290"
+  },
+  {
+   "name": "ラムハツ",
+   "aliases": [],
+   "kcal": 120,
+   "p": 17,
+   "f": 5.5,
+   "c": 0.2,
+   "unit": 100,
+   "yomi": "らむはつ",
+   "group": "肉と魚",
+   "product": true,
+   "code": "LB291",
+   "url": "https://www.horizonfarms.jp/products/lb291"
+  },
+  {
+   "name": "ラム内臓ひき肉",
+   "aliases": [],
+   "kcal": 140,
+   "p": 18,
+   "f": 7,
+   "c": 1,
+   "unit": 100,
+   "yomi": "らむないぞうひきにく",
+   "group": "肉と魚",
+   "product": true,
+   "code": "LB531",
+   "url": "https://www.horizonfarms.jp/products/lb531"
+  },
+  {
+   "name": "イノシシ肩ロース",
+   "aliases": [
+    "イノシシ",
+    "猪"
+   ],
+   "kcal": 250,
+   "p": 18,
+   "f": 19,
+   "c": 0.5,
+   "unit": 100,
+   "yomi": "いのししかたろーす",
+   "group": "肉と魚",
+   "product": true,
+   "code": "EL368",
+   "url": "https://www.horizonfarms.jp/products/el368"
+  },
+  {
+   "name": "牛バラ",
+   "aliases": [
+    "牛バラスライス"
+   ],
+   "kcal": 338,
+   "p": 14.4,
+   "f": 32.9,
+   "c": 0.2,
+   "unit": 100,
+   "yomi": "ぎゅうばら",
+   "group": "肉と魚",
+   "product": true,
+   "code": "BF153",
+   "url": "https://www.horizonfarms.jp/products/bf153"
+  },
+  {
+   "name": "牛ほほ肉",
+   "aliases": [],
+   "kcal": 180,
+   "p": 20,
+   "f": 11,
+   "c": 0,
+   "unit": 100,
+   "yomi": "ぎゅうほほにく",
+   "group": "肉と魚",
+   "product": true
+  },
+  {
+   "name": "牛肩バラ",
+   "aliases": [],
+   "kcal": 300,
+   "p": 16,
+   "f": 26,
+   "c": 0,
+   "unit": 100,
+   "yomi": "ぎゅうかたばら",
+   "group": "肉と魚",
+   "product": true
+  },
+  {
+   "name": "豚もも",
+   "aliases": [
+    "放牧豚もも"
+   ],
+   "kcal": 171,
+   "p": 20.5,
+   "f": 10.2,
+   "c": 0.2,
+   "unit": 100,
+   "yomi": "ぶたもも",
+   "group": "肉と魚",
+   "product": true,
+   "code": "PK355",
+   "url": "https://www.horizonfarms.jp/products/pk355"
+  },
+  {
+   "name": "かぼちゃ",
+   "kcal": 78,
+   "p": 1.9,
+   "f": 0.3,
+   "c": 20.6,
+   "aliases": [
+    "カボチャ",
+    "南瓜"
+   ],
+   "unit": 50,
+   "yomi": "かぼちゃ",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "なす",
+   "kcal": 18,
+   "p": 1.1,
+   "f": 0.1,
+   "c": 5.1,
+   "aliases": [
+    "ナス",
+    "茄子"
+   ],
+   "unit": 50,
+   "yomi": "なす",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "ピーマン",
+   "kcal": 20,
+   "p": 0.9,
+   "f": 0.2,
+   "c": 5.1,
+   "aliases": [],
+   "unit": 50,
+   "yomi": "ぴーまん",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "オクラ",
+   "kcal": 26,
+   "p": 2.1,
+   "f": 0.2,
+   "c": 6.6,
+   "aliases": [],
+   "unit": 50,
+   "yomi": "おくら",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "モロヘイヤ",
+   "kcal": 36,
+   "p": 4.8,
+   "f": 0.5,
+   "c": 6.3,
+   "aliases": [],
+   "unit": 50,
+   "yomi": "もろへいや",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "つるむらさき",
+   "kcal": 11,
+   "p": 0.7,
+   "f": 0.2,
+   "c": 2.6,
+   "aliases": [
+    "ツルムラサキ"
+   ],
+   "unit": 50,
+   "yomi": "つるむらさき",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "レンコン",
+   "kcal": 66,
+   "p": 1.9,
+   "f": 0.1,
+   "c": 15.5,
+   "aliases": [
+    "れんこん",
+    "蓮根"
+   ],
+   "unit": 50,
+   "yomi": "れんこん",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "モロッコインゲン",
+   "kcal": 23,
+   "p": 1.8,
+   "f": 0.1,
+   "c": 5.1,
+   "aliases": [
+    "いんげん",
+    "インゲン"
+   ],
+   "unit": 50,
+   "yomi": "もろっこいんげん",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "ニンジン",
+   "kcal": 35,
+   "p": 0.7,
+   "f": 0.2,
+   "c": 8.7,
+   "aliases": [
+    "にんじん",
+    "コズミックパープル",
+    "人参",
+    "紫ニンジン"
+   ],
+   "unit": 50,
+   "yomi": "にんじん",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "かぶ",
+   "kcal": 19,
+   "p": 0.7,
+   "f": 0.1,
+   "c": 4.6,
+   "aliases": [
+    "カブ",
+    "蕪",
+    "赤かぶ"
+   ],
+   "unit": 50,
+   "yomi": "かぶ",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "四角豆",
+   "kcal": 19,
+   "p": 2.4,
+   "f": 0.1,
+   "c": 3.8,
+   "aliases": [],
+   "unit": 50,
+   "yomi": "しかくまめ",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "空芯菜",
+   "kcal": 17,
+   "p": 2.2,
+   "f": 0.1,
+   "c": 3.1,
+   "aliases": [
+    "空心菜"
+   ],
+   "unit": 50,
+   "yomi": "くうしんさい",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "九条ネギ",
+   "kcal": 29,
+   "p": 1.9,
+   "f": 0.3,
+   "c": 6.5,
+   "aliases": [
+    "ねぎ",
+    "ネギ",
+    "葱"
+   ],
+   "unit": 50,
+   "yomi": "くじょうねぎ",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "ガーリックチャイブ",
+   "kcal": 18,
+   "p": 1.7,
+   "f": 0.3,
+   "c": 4.0,
+   "aliases": [
+    "にら",
+    "ニラ"
+   ],
+   "unit": 50,
+   "yomi": "がーりっくちゃいぶ",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "バジル",
+   "kcal": 21,
+   "p": 2,
+   "f": 0.6,
+   "c": 4,
+   "aliases": [],
+   "unit": 50,
+   "yomi": "ばじる",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "わさび菜",
+   "kcal": 20,
+   "p": 1.8,
+   "f": 0.2,
+   "c": 3.6,
+   "aliases": [],
+   "unit": 50,
+   "yomi": "わさびな",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "ルッコラ",
+   "kcal": 17,
+   "p": 1.9,
+   "f": 0.4,
+   "c": 3.1,
+   "aliases": [],
+   "unit": 50,
+   "yomi": "るっこら",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "水菜",
+   "kcal": 23,
+   "p": 2.2,
+   "f": 0.1,
+   "c": 4.8,
+   "aliases": [],
+   "unit": 50,
+   "yomi": "みずな",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "パクチョイ",
+   "kcal": 15,
+   "p": 1.6,
+   "f": 0.2,
+   "c": 2.7,
+   "aliases": [],
+   "unit": 50,
+   "yomi": "ぱくちょい",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "菊芋",
+   "kcal": 66,
+   "p": 1.9,
+   "f": 0.4,
+   "c": 14.7,
+   "aliases": [],
+   "unit": 50,
+   "yomi": "きくいも",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "冬瓜",
+   "kcal": 15,
+   "p": 0.5,
+   "f": 0.1,
+   "c": 3.8,
+   "aliases": [],
+   "unit": 50,
+   "yomi": "とうがん",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "里芋",
+   "kcal": 53,
+   "p": 1.5,
+   "f": 0.1,
+   "c": 13.1,
+   "aliases": [
+    "さといも"
+   ],
+   "unit": 50,
+   "yomi": "さといも",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "大根",
+   "kcal": 15,
+   "p": 0.4,
+   "f": 0.1,
+   "c": 4.1,
+   "aliases": [
+    "だいこん"
+   ],
+   "unit": 50,
+   "yomi": "だいこん",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "しいたけ",
+   "kcal": 25,
+   "p": 3.1,
+   "f": 0.3,
+   "c": 6.4,
+   "aliases": [
+    "椎茸"
+   ],
+   "unit": 50,
+   "yomi": "しいたけ",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "ゴーヤ",
+   "kcal": 15,
+   "p": 1,
+   "f": 0.1,
+   "c": 3.9,
+   "aliases": [],
+   "unit": 50,
+   "yomi": "ごーや",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "きゅうり",
+   "kcal": 13,
+   "p": 1,
+   "f": 0.1,
+   "c": 3,
+   "aliases": [
+    "キュウリ"
+   ],
+   "unit": 50,
+   "yomi": "きゅうり",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "小松菜",
+   "kcal": 13,
+   "p": 1.5,
+   "f": 0.2,
+   "c": 2.4,
+   "aliases": [],
+   "unit": 50,
+   "yomi": "こまつな",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "青梗菜",
+   "kcal": 9,
+   "p": 0.6,
+   "f": 0.1,
+   "c": 2,
+   "aliases": [
+    "チンゲン菜"
+   ],
+   "unit": 50,
+   "yomi": "ちんげんさい",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "白菜",
+   "kcal": 13,
+   "p": 0.8,
+   "f": 0.1,
+   "c": 3.2,
+   "aliases": [],
+   "unit": 50,
+   "yomi": "はくさい",
+   "group": "野菜",
+   "product": true
+  },
+  {
+   "name": "ココナッツオイル",
+   "aliases": [],
+   "kcal": 889,
+   "p": 0,
+   "f": 100,
+   "c": 0,
+   "unit": 5,
+   "unitName": "小さじ",
+   "yomi": "ここなっつおいる",
+   "group": "ほか",
+   "product": true
+  },
+  {
+   "name": "MCTオイル",
+   "aliases": [],
+   "kcal": 900,
+   "p": 0,
+   "f": 100,
+   "c": 0,
+   "unit": 5,
+   "unitName": "小さじ",
+   "yomi": "えむしーてぃーおいる",
+   "group": "ほか",
+   "product": true
   }
  ]
 }

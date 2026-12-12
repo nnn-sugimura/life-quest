@@ -1690,8 +1690,10 @@ document.addEventListener('click', async (ev) => {
     if (act === 'mic') return micStart();
     if (act === 'mic-stop') return micStop(true);
     if (act === 'mic-cancel') return micStop(false);
+    if (ds.fhow) { foodHow = foodHow === ds.fhow ? '' : ds.fhow; $('#foodPick').innerHTML = foodPickHtml(val('#qSearch')); return; }
+    if (ds.fgroup) { foodGroup = ds.fgroup; LS('food-group', foodGroup); $('#foodPick').innerHTML = foodPickHtml(val('#qSearch')); return; }
     if (act === 'f-add' || act === 'f-sub') { const n = (picked.get(ds.name) || 0) + (act === 'f-add' ? 1 : -1); if (n > 0) picked.set(ds.name, n); else picked.delete(ds.name); sfx('pick'); $('#foodPick').innerHTML = foodPickHtml(val('#qSearch')); return; }
-    if (act === 'f-send') { const meal = document.querySelector('.seg.meal .on')?.dataset.meal || '昼'; const text = [...picked].map(([name, n]) => `${name}${Math.round((foods.find((f) => f.name === name)?.unit || 100) * n)}g`).join(' '); picked.clear(); return submitLog(`${meal} ${text}`); }
+    if (act === 'f-send') { const meal = document.querySelector('.seg.meal .on')?.dataset.meal || '昼'; const text = [...picked].map(([name, n]) => `${name}${Math.round((foods.find((f) => f.name === name)?.unit || 100) * n)}g`).join(' '); picked.clear(); const how = foodHow; foodHow = ''; return submitLog(`${how ? `自炊（${how}） ` : ''}${meal} ${text}`); }
     if (act === 'q-food') { const f = val('#qFood'); if (!f) return $('#qFood').focus(); const meal = document.querySelector('.seg.meal .on')?.dataset.meal || '昼'; return submitLog(`${$('#qCooked').checked ? '自炊 ' : ''}${meal} ${f}`); }
     if (act === 'q-money') { const y = val('#qYen'); if (!y) return $('#qYen').focus(); return submitLog(`${val('#qWhat') || '支出'} ${y}円`); }
     if (act === 'q-note') { const n = val('#qNote'); if (!n) return $('#qNote').focus(); return submitLog(`気づき: ${n}`); }
@@ -1835,19 +1837,20 @@ function howto(force) {
 setTimeout(() => howto(false), 1200);
 
 // 食材リスト（seed/foods.json）。食事の画面で、さがして押すだけで記録できる。product: true の製品は先頭に出す
-var foods = []; var picked = new Map();
+var foodHow = ''; var foodGroup = localStorage.getItem('lq-food-group') || '肉と魚'; var foods = []; var picked = new Map();
 const kana = (s) => String(s || '').toLowerCase().replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 const YOMI = { ご飯: 'ごはん', 玄米ご飯: 'げんまい', 食パン: 'しょくぱん', 鶏むね: 'とりむね', 鶏もも: 'とりもも', 豚ロース: 'ぶたろーす', 豚ヒレ: 'ぶたひれ', 牛もも: 'ぎゅうもも', 焼肉: 'やきにく', 刺身: 'さしみ', 寿司: 'すし', 卵: 'たまご', 納豆: 'なっとう', 豆腐: 'とうふ', 牛乳: 'ぎゅうにゅう', 玉ねぎ: 'たまねぎ', 味噌汁: 'みそしる', 唐揚げ: 'からあげ', 牛丼: 'ぎゅうどん', 全粒粉パスタ: 'ぜんりゅうふん', 甘酒: 'あまざけ', 味噌: 'みそ' };
 function foodPickHtml(q) {
   const k = kana(q).trim();
-  const list = foods.filter((f) => !k || kana(f.name).includes(k) || kana(f.label).includes(k) || (f.yomi || YOMI[f.name] || '').includes(k) || (f.aliases || []).some((a) => kana(a).includes(k)));
-  const sel = [...picked].map(([name, n]) => { const f = foods.find((x) => x.name === name) || {}; return `<span class="pk"><button type="button" data-act="f-sub" data-name="${esc(name)}" aria-label="減らす">−</button><b>${esc(f.label || name)}</b><i>${n}${esc(f.unitName || '')}</i><button type="button" data-act="f-add" data-name="${esc(name)}" aria-label="増やす">＋</button></span>`; }).join('');
+  const list = foods.filter((f) => (k || (f.group || 'ほか') === foodGroup)).filter((f) => !k || kana(f.name).includes(k) || kana(f.label).includes(k) || (f.yomi || YOMI[f.name] || '').includes(k) || (f.aliases || []).some((a) => kana(a).includes(k)));
+  const sel = [...picked].map(([name, n]) => { const f = foods.find((x) => x.name === name) || {}; return `<span class="pk"><button type="button" data-act="f-sub" data-name="${esc(name)}" aria-label="減らす">−</button><b>${esc(f.label || name)}</b><i>${f.unitName ? `${n}${esc(f.unitName)}` : `${n * (f.unit || 100)}g`}</i><button type="button" data-act="f-add" data-name="${esc(name)}" aria-label="増やす">＋</button></span>`; }).join('');
   const kcal = [...picked].reduce((a, [name, n]) => { const f = foods.find((x) => x.name === name); return a + (f ? f.kcal * (f.unit || 100) / 100 * n : 0); }, 0);
-  return `${picked.size ? `<div class="pks">${sel}</div><button type="button" class="btn gold now-go" data-act="f-send"><span>食べた</span><small>${Math.round(kcal)} kcal</small></button>` : ''}
-    <div class="fitems">${list.length ? list.map((f) => `<button type="button" class="fitem ${picked.has(f.name) ? 'on' : ''}" data-act="f-add" data-name="${esc(f.name)}"><b>${esc(f.label || f.name)}</b><span>1${esc(f.unitName || '')}${f.unit ? ` ${f.unit}g` : ''}・${Math.round(f.kcal * (f.unit || 100) / 100)}kcal</span></button>`).join('') : '<div class="empty">見つかりません。「書いて入れる」から入れられます</div>'}</div>`;
+  return `${picked.size ? `<div class="pks">${sel}</div><div class="fhow">${['圧力', '低温調理', '炒め', '焼き', '煮る', '茹でる', '生'].map((h) => `<button type="button" class="${h === foodHow ? 'on' : ''}" data-fhow="${h}">${h}</button>`).join('')}</div><button type="button" class="btn gold now-go" data-act="f-send"><span>食べた</span><small>${Math.round(kcal)} kcal</small></button>` : ''}
+    <div class="fgroups">${['肉と魚', '野菜', 'ほか'].map((g) => `<button type="button" class="${g === foodGroup ? 'on' : ''}" data-fgroup="${g}">${g}</button>`).join('')}</div>
+    <div class="fitems">${list.length ? list.map((f) => `<button type="button" class="fitem ${picked.has(f.name) ? 'on' : ''}" data-act="f-add" data-name="${esc(f.name)}"><b>${esc(f.label || f.name)}</b><span>${f.unitName ? `1${esc(f.unitName)} ` : ''}${f.unit || 100}g・${Math.round(f.kcal * (f.unit || 100) / 100)}kcal</span></button>`).join('') : '<div class="empty">見つかりません。「書いて入れる」から入れられます</div>'}</div>`;
 }
 document.addEventListener('input', (e) => { if (e.target.id === 'qSearch') $('#foodPick').innerHTML = foodPickHtml(e.target.value); });
-fetch(new URL('seed/foods.json', location.href)).then((r) => r.json()).then((d) => { const all = d.foods || []; foods = [...all.filter((f) => f.product), ...all.filter((f) => !f.product)]; }).catch(() => {});
+fetch(new URL('seed/foods.json', location.href)).then((r) => r.json()).then((d) => { const all = d.foods || []; foods = all.filter((f) => f.product); }).catch(() => {});
 
 // Fitbit Edge の歩数と運動を、開いたときに自動で記録へ入れる（歩数は大きいほうが残る。運動は開始時刻の印で重複を防ぐ）
 var fitAt = 0;
