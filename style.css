@@ -648,6 +648,48 @@ img.av { object-fit: cover; }
 .prod b { font-size: 15px; line-height: 1.35; } .prod span { font-size: 11.5px; color: var(--ink-3); } .prod:active { transform: scale(.97); background: rgba(242, 198, 106, .16); }
 .free-food > summary { list-style: none; color: var(--ink-3); font-size: 13px; padding: 10px 2px; cursor: pointer; } .free-food > summary::-webkit-details-marker { display: none; }
 
+/* 食材をさがして押す */
+#qSearch { width: 100%; margin: 12px 0 8px; }
+.fitems { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: 44dvh; overflow-y: auto; padding-bottom: 6px; }
+.fitem { border: 0; border-radius: 14px; background: rgba(255, 255, 255, .055); padding: 10px 12px; text-align: left; display: grid; gap: 2px; min-height: 56px; }
+.fitem b { font-size: 14.5px; } .fitem span { font-size: 11px; color: var(--ink-3); } .fitem.on { background: rgba(242, 198, 106, .18); box-shadow: inset 0 0 0 1.5px rgba(242, 198, 106, .6); } .fitem:active { transform: scale(.97); }
+.pks { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.pk { display: inline-flex; align-items: center; gap: 6px; background: rgba(242, 198, 106, .16); border-radius: 999px; padding: 2px; }
+.pk b { font-size: 13.5px; } .pk i { font-style: normal; font-size: 12px; color: var(--sun); }
+.pk button { width: 34px; height: 34px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .1); font-size: 17px; color: var(--ink); }
+#foodPick .now-go { max-width: none; margin: 0 0 10px; }
+
+/* 歩数は自動・話して記録 */
+.fit-auto { display: flex; align-items: baseline; gap: 6px; justify-content: center; padding: 22px 0 6px; flex-wrap: wrap; }
+.fit-auto b { font-family: var(--round); font-size: 46px; font-weight: 500; } .fit-auto i { flex-basis: 100%; text-align: center; font-style: normal; font-size: 12px; color: var(--ink-3); }
+.nav-mic { position: fixed; z-index: 41; right: max(22px, calc(50vw - 278px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 148px); width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .16); background: rgba(16, 26, 22, .88); backdrop-filter: blur(10px); display: grid; place-items: center; box-shadow: 0 8px 22px rgba(0, 0, 0, .45); }
+.nav-mic svg { width: 22px; height: 22px; fill: none; stroke: var(--sun); stroke-width: 1.8; stroke-linecap: round; } .nav-mic:active { transform: scale(.92); }
+.mic-bar { position: fixed; z-index: 95; left: 50%; translate: -50% 0; bottom: 0; width: 100%; max-width: 600px; padding: 26px 22px calc(env(safe-area-inset-bottom, 0px) + 22px); border-radius: 28px 28px 0 0; background: #101a16; box-shadow: 0 -20px 60px rgba(0, 0, 0, .6); display: grid; gap: 16px; justify-items: center; animation: fxin .25s ease; }
+.mic-text { font-size: 18px; line-height: 1.6; text-align: center; min-height: 58px; }
+.mic-btns { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; width: 100%; } .mic-btns .btn { min-height: 52px; }
+.mic-wave { display: flex; gap: 5px; align-items: center; height: 34px; } .mic-wave i { width: 5px; height: 10px; border-radius: 3px; background: var(--sun); animation: wave 1s ease-in-out infinite; }
+.mic-wave i:nth-child(2) { animation-delay: .12s; } .mic-wave i:nth-child(3) { animation-delay: .24s; } .mic-wave i:nth-child(4) { animation-delay: .36s; } .mic-wave i:nth-child(5) { animation-delay: .48s; }
+@keyframes wave { 0%, 100% { height: 8px; } 50% { height: 32px; } }
+
+/* 今日のページ（物語の1ページ） */
+.scene-wrap .polaroid { display: none; }
+.page-card { margin: 14px 0; padding: 20px; border-radius: 26px; background: linear-gradient(180deg, #f4efe2, #e9e1cd); color: #23201a; display: grid; gap: 14px; box-shadow: 0 14px 40px rgba(0, 0, 0, .4); }
+.pg-h { display: flex; align-items: baseline; gap: 6px; font-family: var(--round); border-bottom: 1px solid rgba(35, 32, 26, .16); padding-bottom: 10px; }
+.pg-h b { font-size: 34px; font-weight: 500; line-height: 1; } .pg-h span { font-size: 13px; letter-spacing: .12em; } .pg-h i { margin-left: auto; font-style: normal; font-size: 13px; color: rgba(35, 32, 26, .6); }
+.pg-empty { border: 1.5px dashed rgba(35, 32, 26, .3); border-radius: 18px; background: none; color: rgba(35, 32, 26, .6); min-height: 150px; display: grid; place-content: center; justify-items: center; gap: 8px; font-size: 14px; }
+.pg-empty svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.pg-photos { display: grid; gap: 6px; grid-template-columns: repeat(var(--n, 1), 1fr); position: relative; } .pg-photos[data-n="2"] { --n: 2; } .pg-photos[data-n="3"] { --n: 3; }
+.pg-photos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; background: rgba(35, 32, 26, .1); } .pg-photos[data-n="2"] img, .pg-photos[data-n="3"] img { aspect-ratio: 1; }
+.pg-photos button { position: absolute; right: 8px; bottom: 8px; width: 38px; height: 38px; border-radius: 50%; border: 0; background: rgba(20, 18, 14, .7); color: #fff; font-size: 20px; }
+.pg-words { font-family: var(--round); font-size: 16px; line-height: 1.9; white-space: pre-wrap; margin: 0; }
+.pg-mic { border: 0; border-radius: 999px; min-height: 54px; background: #23201a; color: #f4efe2; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 16px; font-family: var(--round); letter-spacing: .1em; }
+.pg-mic svg { width: 22px; height: 22px; fill: none; stroke: var(--sun); stroke-width: 1.8; stroke-linecap: round; } .pg-mic:active { transform: scale(.98); }
+.pg-auto { display: flex; flex-wrap: wrap; gap: 6px; } .pg-auto span { font-size: 12.5px; padding: 5px 10px; border-radius: 999px; background: rgba(35, 32, 26, .08); }
+.nav-mic { display: none; }
+.mic-bar textarea { width: 100%; font-size: 17px; line-height: 1.6; min-height: 96px; } .mic-bar.nosr .mic-wave { display: none; }
+.j-top { display: flex; align-items: baseline; justify-content: center; gap: 6px; font-family: var(--round); padding: 8px 0 2px; } .j-top b { font-size: 44px; font-weight: 500; } .j-top i { font-style: normal; font-size: 12px; color: var(--ink-3); margin-left: 10px; font-family: var(--sans); }
+.j-month em { font-style: normal; color: var(--ink-3); margin-right: 10px; font-size: 12px; } .j-date em { font-style: normal; font-size: 10px; color: var(--ink-3); display: block; margin-top: 4px; }
+
 /* 写真・宝箱・ゲーム・ヘルプ */
 .viewer, .chest-layer, .game-layer, .help-layer { position: fixed; inset: 0; z-index: 66; }
 .viewer[hidden], .chest-layer[hidden], .game-layer[hidden], .help-layer[hidden] { display: none; }

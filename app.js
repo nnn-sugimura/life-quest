@@ -156,7 +156,7 @@ let page = 'today';
 let prevPage = 'today';
 let dailySub = 'input';
 const MAIN_PAGES = ['today', 'reflect', 'me', 'quest', 'journal'];
-const PAGE_NAME = { journal: '日記', today: '今日', reflect: '内省', me: '自分', quest: '冒険', tasks: 'やること', recipes: 'レシピ帳', body: '体のデータ' };
+const PAGE_NAME = { journal: '物語', today: '今日', reflect: '内省', me: '自分', quest: '冒険', tasks: 'やること', recipes: 'レシピ帳', body: '体のデータ' };
 const DAILY_SUB = { input: '今夜の内省', calendar: 'カレンダー', week: '週', growth: '月', past: 'これまで' };
 
 let keepInputs = false;
@@ -165,7 +165,7 @@ function render() {
   keepInputs = false;
   renderTop();
   renderNav();
-  if (page === 'today') { renderHero(); vitalFx(); streakFx(); renderNext(); renderQuests(); renderMain(); renderTaskPanel(); renderCoach(); renderFood(); renderEntries(); renderTodayPhoto(); renderMemo(); }
+  if (page === 'today') { renderHero(); renderPage(); vitalFx(); streakFx(); renderNext(); renderQuests(); renderMain(); renderTaskPanel(); renderCoach(); renderFood(); renderEntries(); renderTodayPhoto(); renderMemo(); }
   if (page === 'reflect') renderDaily();
   if (page === 'me') renderMe();
   if (page === 'journal') renderJournal();
@@ -211,6 +211,20 @@ const STAGES = [[1, '芽'], [3, '若木'], [6, '木'], [10, '大きな木'], [15
 const stageOf = (lv) => STAGES.reduce((a, [n, t]) => (lv >= n ? t : a), '芽');
 const nextStage = (lv) => STAGES.find(([n]) => n > lv) || null;
 let sceneN = 0;
+// 今日のページ：写真・話したことば・Edge から入ったデータを1枚にまとめる。人生の物語の1ページ
+const MIC = '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11a6.500 6.500 0 0013 0M12 17.500V21"/></svg>';
+function dayNo(date) { const f = (state.timeline || [])[0]?.date || state.today; return Math.max(1, Math.round((Date.parse(date) - Date.parse(f)) / 86400000) + 1); }
+function renderPage() {
+  let el = $('#pageCard'); if (!el) { el = document.createElement('div'); el.id = 'pageCard'; el.className = 'page-card'; $('#hero').after(el); }
+  const d = state.day; const m = d.metrics || {}; const ps = d.photos || [];
+  const words = (d.review?.text || '').replace(/【問い】[^\n]*\n?/g, '').trim();
+  const auto = [m.steps ? `${m.steps.toLocaleString()}歩` : '', ...(m.workouts || []).slice(0, 2).map((w) => `${w.name || '運動'}${w.minutes ? ` ${w.minutes}分` : ''}`), m.sleep ? `睡眠 ${m.sleep}時間` : ''].filter(Boolean);
+  el.innerHTML = `<div class="pg-h"><b>${dayNo(viewDate)}</b><span>ページ目</span><i>${fmtDate(viewDate)}</i></div>
+    ${ps.length ? `<div class="pg-photos" data-n="${Math.min(ps.length, 3)}">${ps.slice(0, 3).map((p) => `<img data-src="${photoUrl(viewDate, p.id)}" alt="" data-view="${p.id}">`).join('')}<button data-act="photo" aria-label="写真を足す">＋</button></div>` : `<button class="pg-empty" data-act="photo">${CAM}<span>今日の1枚</span></button>`}
+    ${words ? `<p class="pg-words">${esc(words.length > 140 ? `…${words.slice(-140)}` : words)}</p>` : ''}
+    <button class="pg-mic" data-act="mic">${MIC}<span>${words ? '話して書き足す' : '話して刻む'}</span></button>
+    ${auto.length ? `<div class="pg-auto">${auto.map((a) => `<span>${esc(a)}</span>`).join('')}</div>` : ''}`;
+}
 // 連続記録：1日に1つでもミッションをやれば続く。7日続くごとに休み札が1枚たまり（2枚まで）、休んだ日に自動で使う
 const dkey = (d) => d.toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });
 function streak() {
@@ -453,7 +467,7 @@ function renderNext() {
     mk(!done.sleep && h < 14, 'sleep', '睡眠と体感を入れる', '今日のエネルギーが出ます', 'cat', '入れる'),
     mk(q('salt') && m.saltTimes < saltNeed, 'salt', '白湯に塩3gを入れて飲む', `${m.saltTimes + 1}回目・今日は ${m.saltG} / ${state.saltTarget}g`, 'cat', 'やった', '白湯 塩3g'),
     mk(!done.food && h >= 10, 'food', '食べたものを記録する', 'だいたいで構いません', 'cat', '入れる'),
-    mk(q('walk') && h >= 12, 'move', '外を歩く', `あと ${Math.max(0, (d.stepsTarget || 6000) - m.steps).toLocaleString()} 歩。早歩き20分でも達成です`, 'cat', '入れる'),
+    mk(false, 'move', '外を歩く', `あと ${Math.max(0, (d.stepsTarget || 6000) - m.steps).toLocaleString()} 歩。早歩き20分でも達成です`, 'cat', '入れる'),
     mk(q('breath'), 'breath', '5分、呼吸法をする', '5秒吸って5秒吐きます', 'cat', 'やった', '呼吸法 5分'),
     mk(q('read'), 'read', '本を1ページ読む', '1ページで達成です', 'cat', 'やった', '読書 1ページ'),
     mk(q('cook') && h >= 17, 'cook', '1食つくる', '質の良い素材で', 'cat', '入れる'),
@@ -1361,22 +1375,25 @@ var jView = 'diary';
 function renderJournal() {
   const tl = (state.timeline || []).slice().reverse();
   const ym = (d) => `${d.slice(0, 4)}年 ${Number(d.slice(5, 7))}月`;
-  const group = (rows, fn) => { let cur = ''; return rows.map((x) => { const h = ym(x.date) !== cur ? `<h3 class="j-month">${cur = ym(x.date)}</h3>` : ''; return h + fn(x); }).join(''); };
+  const group = (rows, fn) => { let cur = ''; return rows.map((x) => { const h = ym(x.date) !== cur ? `<h3 class="j-month"><em>第${chap(x.date)}章</em>${cur = ym(x.date)}</h3>` : ''; return h + fn(x); }).join(''); };
+  const shots = tl.reduce((a, x) => a + (x.photos?.length || (x.photo ? 1 : 0)), 0); const first = (state.timeline || [])[0]?.date || state.today;
+  const chap = (d) => (Number(d.slice(0, 4)) - Number(first.slice(0, 4))) * 12 + Number(d.slice(5, 7)) - Number(first.slice(5, 7)) + 1;
+  const top = `<div class="j-top"><b>${dayNo(state.today)}</b><span>ページ</span><i>写真 ${shots}枚</i></div>`;
   const tabs = `<div class="seg j-tabs"><button class="${jView === 'diary' ? 'on' : ''}" data-jview="diary">日記</button><button class="${jView === 'album' ? 'on' : ''}" data-jview="album">アルバム</button></div>`;
   let body = '';
   if (jView === 'diary') {
     const rows = tl.filter((x) => x.diary || x.hito || x.photo);
     const wrote = !!state.day.review?.submittedAt && viewDate === state.today;
-    body = `<button class="btn gold j-write" data-act="j-write">${wrote ? '今日の日記を書き直す' : '今日の日記を書く'}</button>
+    body = `<button class="btn gold j-write" data-act="mic">話して刻む</button>
       ${rows.length ? `<div class="j-list">${group(rows, (x) => { const d = new Date(`${x.date}T12:00:00+09:00`);
-        return `<button class="j-day" data-daily-date="${x.date}"><span class="j-date"><b>${d.getDate()}</b><i>${WD[d.getDay()]}</i></span><span class="j-body">${x.photo ? `<img loading="lazy" data-src="${photoUrl(x.date, x.photo)}" alt="">` : ''}${x.hito ? `<strong>${esc(x.hito)}</strong>` : ''}${x.diary ? `<span class="j-text">${esc(x.diary.replace(/【問い】[^\n]*\n?/g, ''))}</span>` : (x.hito ? '' : '<span class="j-text dim">写真だけの日</span>')}</span></button>`; })}</div>` : '<div class="empty">日記を書くと、ここに1日ずつ並びます</div>'}`;
+        return `<button class="j-day" data-daily-date="${x.date}"><span class="j-date"><b>${d.getDate()}</b><i>${WD[d.getDay()]}</i><em>p.${dayNo(x.date)}</em></span><span class="j-body">${x.photo ? `<img loading="lazy" data-src="${photoUrl(x.date, x.photo)}" alt="">` : ''}${x.hito ? `<strong>${esc(x.hito)}</strong>` : ''}${x.diary ? `<span class="j-text">${esc(x.diary.replace(/【問い】[^\n]*\n?/g, ''))}</span>` : (x.hito ? '' : '<span class="j-text dim">写真だけの日</span>')}</span></button>`; })}</div>` : '<div class="empty">日記を書くと、ここに1日ずつ並びます</div>'}`;
   } else {
     const rows = tl.filter((x) => x.photo);
     const n = rows.reduce((a, x) => a + (x.photos?.length || 1), 0);
     body = `<button class="btn gold j-write" data-act="photo">写真を足す</button><p class="j-note">いま開いている日（${fmtDate(viewDate)}）に入ります。まとめて選べます</p>
       ${rows.length ? `<div class="j-album">${group(rows, (x) => `<div class="j-shots" data-n="${(x.photos || [x.photo]).length}">${(x.photos || [x.photo]).map((id, i) => `<button data-album="${x.date}" data-id="${id}"><img loading="lazy" data-src="${photoUrl(x.date, id)}" alt="">${i === 0 ? `<i>${Number(x.date.slice(8))}日</i>` : ''}</button>`).join('')}</div>`)}</div><p class="j-note">${n}枚</p>` : '<div class="empty">写真を入れると、ここがアルバムになります</div>'}`;
   }
-  $('#journalView').innerHTML = `<div class="journal">${tabs}${body}</div>`;
+  $('#journalView').innerHTML = `<div class="journal">${top}${tabs}${body}</div>`;
 }
 var meOpen = false;
 function renderMe() {
@@ -1514,8 +1531,9 @@ function quickHtml(id) {
   switch (id) {
     case 'morning': return `<div class="q-label">スマホより先に、小さな負荷をひとつ</div><div class="chiprow">${chips([['冷水シャワー', '冷水シャワー'], ['朝散歩 10分', '朝散歩 10分'], ['朝散歩 20分', '朝散歩 20分'], ['億劫なことを1分', '億劫なこと: 1分だけやった']])}</div>`;
     case 'salt': return `<div class="q-label">白湯に塩。今日は ${m.saltTimes}回・${m.saltG}g（目安 3回・${state.saltTarget}g）</div><div class="chiprow">${chips([['2g', '白湯 塩2g'], ['3g', '白湯 塩3g'], ['4g', '白湯 塩4g'], ['5g', '白湯 塩5g']])}</div>`;
-    case 'move': return `<div class="q-label">今日の歩数（目安 ${(state.day.stepsTarget || 6000).toLocaleString()}歩）</div><div class="inline-form"><input class="in big" id="qSteps" type="number" inputmode="numeric" placeholder="${m.steps || 7200}"><button type="button" class="btn gold" data-act="q-steps">記録</button></div>
-      <div class="q-label">動いた</div><div class="chiprow">${chips([['早歩き 15分', '早歩き 15分'], ['早歩き 30分', '早歩き 30分'], ['HIIT 4分', 'HIIT 4分'], ['発汗有酸素 25分', '発汗有酸素 25分'], ['ヨガ 30分', 'ヨガ 30分']])}</div>`;
+    case 'move': return `<div class="fit-auto"><b>${(m.steps || 0).toLocaleString()}</b><span>歩</span><i>Edge から自動で入ります</i></div>
+      <details class="free-food"><summary>手で入れる</summary><div class="inline-form"><input class="in big" id="qSteps" type="number" inputmode="numeric" placeholder="歩数"><button type="button" class="btn gold" data-act="q-steps">記録</button></div>
+      <div class="chiprow">${chips([['早歩き 15分', '早歩き 15分'], ['HIIT 4分', 'HIIT 4分'], ['発汗有酸素 25分', '発汗有酸素 25分'], ['ヨガ 30分', 'ヨガ 30分']])}</div></details>`;
     case 'breath': return `<div class="q-label">5秒吸って5秒吐きます</div><div class="chiprow">${chips([['呼吸法 5分', '呼吸法 5分'], ['瞑想 5分', '瞑想 5分'], ['瞑想 15分', '瞑想 15分'], ['4-7-8呼吸', '4-7-8 呼吸 5分']])}</div>`;
     case 'read': return `<div class="q-label">1ページでもクリア</div><div class="inline-form"><input class="in" id="qBook" placeholder="本の名前（なくてもOK）" value="${esc(LS('book') || '')}"><input class="in num" id="qPages" type="number" inputmode="numeric" placeholder="ページ"><button type="button" class="btn gold" data-act="q-read">記録</button></div>
       <div class="chiprow">${chips([['1ページ読んだ', '読書 1ページ'], ['10分読んだ', '読書 10分'], ['30分読んだ', '読書 30分']])}</div>`;
@@ -1529,8 +1547,8 @@ function quickHtml(id) {
     case 'food': {
       const def = h < 10 ? '朝' : h < 15 ? '昼' : h < 18 ? '間食' : '夜'; const meal = LS('meal-tmp') || def;
       return `<div class="seg meal">${['朝', '昼', '夜', '間食'].map((x) => `<button type="button" class="${x === meal ? 'on' : ''}" data-act="q-meal" data-meal="${x}">${x}</button>`).join('')}</div>
-        ${products.length ? `<div class="prods">${products.map((p) => `<button type="button" class="prod" data-act="q-prod" data-name="${esc(p.name)}" data-g="${p.unit || 100}"><b>${esc(p.label || p.name)}</b><span>${Math.round(p.kcal * (p.unit || 100) / 100)} kcal・たんぱく質 ${Math.round(p.p * (p.unit || 100) / 10) / 10}g</span></button>`).join('')}</div>` : ''}
-        <details class="free-food" ${products.length ? '' : 'open'}><summary>書いて入れる</summary><div class="inline-form"><input class="in big" id="qFood" placeholder="卵2個 納豆1パック ご飯150g" enterkeyhint="done"><button type="button" class="btn gold" data-act="q-food">記録</button></div>
+        <input class="in big" id="qSearch" type="search" placeholder="食材をさがす" autocomplete="off"><div id="foodPick">${foodPickHtml('')}</div>
+        <details class="free-food"><summary>書いて入れる</summary><div class="inline-form"><input class="in big" id="qFood" placeholder="卵2個 納豆1パック ご飯150g" enterkeyhint="done"><button type="button" class="btn gold" data-act="q-food">記録</button></div>
         <label class="sub check"><input type="checkbox" id="qCooked"> 自分で作った（自炊もクリア）</label></details>
         ${state.presets.length ? `<div class="q-label">いつもの</div><div class="chiprow">${state.presets.map((p) => `<button type="button" class="chip big" data-send="${esc(p)}">${esc(p)}</button>`).join('')}</div>` : ''}`;
     }
@@ -1638,7 +1656,11 @@ document.addEventListener('click', async (ev) => {
     if (act === 'q-screen') { const n = val('#qScreen'); if (!n) return $('#qScreen').focus(); return submitLog(`スクリーンタイム ${n}時間`); }
     if (act === 'q-feel') { const bed = val('#qBed'); const wake = val('#qWake'); if (bed && wake) { LS('bed', bed); LS('wake', wake); return submitLog(`寝た ${bed.replace(/^0/, '')} 起きた ${wake.replace(/^0/, '')} エネルギー${ds.n}`); } return submitLog(`エネルギー${ds.n}`); }
     if (act === 'q-meal') { LS('meal-tmp', ds.meal); const keep = val('#qFood'); renderSheet(); $('#qFood').value = keep; return; }
-    if (act === 'q-prod') { const meal = document.querySelector('.seg.meal .on')?.dataset.meal || '昼'; return submitLog(`${meal} ${ds.name}${ds.g}g`); }
+    if (act === 'mic') return micStart();
+    if (act === 'mic-stop') return micStop(true);
+    if (act === 'mic-cancel') return micStop(false);
+    if (act === 'f-add' || act === 'f-sub') { const n = (picked.get(ds.name) || 0) + (act === 'f-add' ? 1 : -1); if (n > 0) picked.set(ds.name, n); else picked.delete(ds.name); sfx('pick'); $('#foodPick').innerHTML = foodPickHtml(val('#qSearch')); return; }
+    if (act === 'f-send') { const meal = document.querySelector('.seg.meal .on')?.dataset.meal || '昼'; const text = [...picked].map(([name, n]) => `${name}${Math.round((foods.find((f) => f.name === name)?.unit || 100) * n)}g`).join(' '); picked.clear(); return submitLog(`${meal} ${text}`); }
     if (act === 'q-food') { const f = val('#qFood'); if (!f) return $('#qFood').focus(); const meal = document.querySelector('.seg.meal .on')?.dataset.meal || '昼'; return submitLog(`${$('#qCooked').checked ? '自炊 ' : ''}${meal} ${f}`); }
     if (act === 'q-money') { const y = val('#qYen'); if (!y) return $('#qYen').focus(); return submitLog(`${val('#qWhat') || '支出'} ${y}円`); }
     if (act === 'q-note') { const n = val('#qNote'); if (!n) return $('#qNote').focus(); return submitLog(`気づき: ${n}`); }
@@ -1781,9 +1803,79 @@ function howto(force) {
 }
 setTimeout(() => howto(false), 1200);
 
-// 食べる製品の一覧（seed/foods.json の product: true）。食事の画面で押すだけで記録できる
-var products = [];
-fetch(new URL('seed/foods.json', location.href)).then((r) => r.json()).then((d) => { products = (d.foods || []).filter((f) => f.product); }).catch(() => {});
+// 食材リスト（seed/foods.json）。食事の画面で、さがして押すだけで記録できる。product: true の製品は先頭に出す
+var foods = []; var picked = new Map();
+const kana = (s) => String(s || '').toLowerCase().replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+const YOMI = { ご飯: 'ごはん', 玄米ご飯: 'げんまい', 食パン: 'しょくぱん', 鶏むね: 'とりむね', 鶏もも: 'とりもも', 豚ロース: 'ぶたろーす', 豚ヒレ: 'ぶたひれ', 牛もも: 'ぎゅうもも', 焼肉: 'やきにく', 刺身: 'さしみ', 寿司: 'すし', 卵: 'たまご', 納豆: 'なっとう', 豆腐: 'とうふ', 牛乳: 'ぎゅうにゅう', 玉ねぎ: 'たまねぎ', 味噌汁: 'みそしる', 唐揚げ: 'からあげ', 牛丼: 'ぎゅうどん', 全粒粉パスタ: 'ぜんりゅうふん', 甘酒: 'あまざけ', 味噌: 'みそ' };
+function foodPickHtml(q) {
+  const k = kana(q).trim();
+  const list = foods.filter((f) => !k || kana(f.name).includes(k) || kana(f.label).includes(k) || (f.yomi || YOMI[f.name] || '').includes(k) || (f.aliases || []).some((a) => kana(a).includes(k)));
+  const sel = [...picked].map(([name, n]) => { const f = foods.find((x) => x.name === name) || {}; return `<span class="pk"><button type="button" data-act="f-sub" data-name="${esc(name)}" aria-label="減らす">−</button><b>${esc(f.label || name)}</b><i>${n}${esc(f.unitName || '')}</i><button type="button" data-act="f-add" data-name="${esc(name)}" aria-label="増やす">＋</button></span>`; }).join('');
+  const kcal = [...picked].reduce((a, [name, n]) => { const f = foods.find((x) => x.name === name); return a + (f ? f.kcal * (f.unit || 100) / 100 * n : 0); }, 0);
+  return `${picked.size ? `<div class="pks">${sel}</div><button type="button" class="btn gold now-go" data-act="f-send"><span>食べた</span><small>${Math.round(kcal)} kcal</small></button>` : ''}
+    <div class="fitems">${list.length ? list.map((f) => `<button type="button" class="fitem ${picked.has(f.name) ? 'on' : ''}" data-act="f-add" data-name="${esc(f.name)}"><b>${esc(f.label || f.name)}</b><span>1${esc(f.unitName || '')}${f.unit ? ` ${f.unit}g` : ''}・${Math.round(f.kcal * (f.unit || 100) / 100)}kcal</span></button>`).join('') : '<div class="empty">見つかりません。「書いて入れる」から入れられます</div>'}</div>`;
+}
+document.addEventListener('input', (e) => { if (e.target.id === 'qSearch') $('#foodPick').innerHTML = foodPickHtml(e.target.value); });
+fetch(new URL('seed/foods.json', location.href)).then((r) => r.json()).then((d) => { const all = d.foods || []; foods = [...all.filter((f) => f.product), ...all.filter((f) => !f.product)]; }).catch(() => {});
+
+// Fitbit Edge の歩数と運動を、開いたときに自動で記録へ入れる（歩数は大きいほうが残る。運動は開始時刻の印で重複を防ぐ）
+var fitAt = 0;
+const EX_NAME = { RUNNING: 'ランニング', TREADMILL: 'ランニング', WALKING: 'ウォーキング', HIKING: 'ウォーキング', BIKING: 'バイク', CYCLING: 'バイク', SPINNING: 'バイク', SWIMMING: '水泳', YOGA: 'ヨガ', HIIT: 'HIIT', INTERVAL_WORKOUT: 'HIIT', STRETCHING: 'ストレッチ' };
+async function syncFit(force) {
+  if (!state) return setTimeout(syncFit, 2000);
+  if (!backend?.healthSummary || viewDate !== state.today || (!force && Date.now() - fitAt < 300000)) return; fitAt = Date.now();
+  let h; try { h = await backend.healthSummary(); } catch { return; }
+  const t = h?.[state.today]; if (!t || viewDate !== state.today) return;
+  const lines = []; const raws = (state.day.entries || []).map((e) => e.raw || '').join('\n');
+  if ((t.steps || 0) > (state.day.metrics.steps || 0) + 200) lines.push(`歩数 ${t.steps}`);
+  for (const e of t.exercise || []) {
+    const s = Date.parse(e.interval?.startTime); const en = Date.parse(e.interval?.endTime); const name = EX_NAME[e.exerciseType]; if (!name || !s || !en) continue;
+    const tag = `Edge${new Date(s).toLocaleTimeString('en-GB', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit' }).replace(':', '')}`;
+    if (!raws.includes(tag)) lines.push(`${name} ${Math.max(1, Math.round((en - s) / 60000))}分 ${tag}`);
+  }
+  if (!lines.length) return;
+  try { let r; for (const line of lines) r = await api('/api/log', { method: 'POST', body: { text: line, date: state.today } }); toast(`Edge から ${lines.length}件`, '動'); apply(r, true); } catch { /* 次に開いたときにもう一度 */ }
+}
+setTimeout(syncFit, 2500);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncFit(); });
+
+// 話して刻む：マイクを押して話すと、今日のページのことばになる。食事や運動など読み取れる内容は記録にも入る
+var rec = null;
+function micUi(on) {
+  let el = $('#micBar');
+  if (!on) { el?.remove(); return; }
+  if (el) return;
+  el = document.createElement('div'); el.id = 'micBar'; el.className = 'mic-bar'; document.body.append(el);
+  el.innerHTML = `<div class="mic-wave"><i></i><i></i><i></i><i></i><i></i></div><textarea id="micTa" class="in" rows="3" placeholder="話してください"></textarea><div class="mic-btns"><button type="button" class="btn" data-act="mic-cancel">やめる</button><button type="button" class="btn gold" data-act="mic-stop">刻む</button></div>`;
+}
+function micStart() {
+  if ($('#micBar')) return;
+  micUi(true); sfx('open');
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; const ta = $('#micTa');
+  if (!SR) { ta.placeholder = 'キーボードのマイクで話せます'; $('#micBar').classList.add('nosr'); ta.focus(); return; }
+  let base = '';
+  const r = new SR(); rec = r; r.lang = 'ja-JP'; r.interimResults = true; r.continuous = true;
+  r.onresult = (e) => { const t2 = $('#micTa'); if (t2) t2.value = base + [...e.results].map((x) => x[0].transcript).join(''); };
+  r.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { toast('マイクの許可が必要です', '！'); $('#micBar')?.classList.add('nosr'); $('#micTa')?.focus(); } };
+  r.onend = () => { if (rec === r) { rec = null; $('#micBar')?.classList.add('nosr'); } };
+  try { r.start(); } catch { rec = null; $('#micBar').classList.add('nosr'); ta.focus(); }
+}
+function micStop(send) {
+  const text = ($('#micTa')?.value || '').trim(); const r = rec; rec = null;
+  try { r?.abort(); } catch { /* もう止まっている */ }
+  micUi(false);
+  if (send && text) micCommit(text);
+}
+async function micCommit(text) {
+  try {
+    const { lines } = await api('/api/preview', { method: 'POST', body: { text } });
+    const prev = (state.day.review?.text || '').trim();
+    let r = await api('/api/review', { method: 'POST', body: { date: viewDate, text: prev ? `${prev}\n${text}` : text, coach: false } });
+    if ((lines || []).length && lines.every((l) => l.ok)) r = await api('/api/log', { method: 'POST', body: { text, date: viewDate } });
+    toast('刻みました', '声'); apply(r, true);
+  } catch (e) { toast(e.message, '！'); }
+}
+{ const b = document.createElement('button'); b.type = 'button'; b.className = 'nav-mic'; b.dataset.act = 'mic'; b.setAttribute('aria-label', '話して記録する'); b.innerHTML = MIC; document.body.append(b); }
 
 // ── 音：自然音のBGMと、押したときの音。音源ファイルは使わず、その場で鳴らす ──
 var bgm = localStorage.getItem('lq-bgm') !== 'off';
