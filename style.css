@@ -544,6 +544,26 @@ img.av { object-fit: cover; }
 }
 @media (min-width: 960px) { .more { max-width: 1040px; } .more-body { grid-template-columns: 1fr 1fr; align-items: start; } }
 
+/* 元気ゲージ */
+.vital { padding: 12px 16px 14px; }
+.vital-h { display: flex; align-items: baseline; gap: 8px; } .vital-h b { font-size: 12px; letter-spacing: .2em; color: var(--ink-2); }
+.vital-n { font-family: var(--round); font-size: 26px; line-height: 1; } .vital-m { font-size: 12.5px; color: var(--ink-2); }
+.vital-d { margin-left: auto; font-size: 12.5px; font-weight: 700; } .vital .up { color: var(--leaf); } .vital .dn { color: #f0957c; }
+.vital-bar { height: 10px; border-radius: 999px; background: rgba(255, 255, 255, .08); overflow: hidden; margin-top: 8px; }
+.vital-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #6fd29a, #f2c66a); transition: width .9s cubic-bezier(.16, 1, .3, 1); box-shadow: 0 0 12px rgba(134, 217, 166, .5); }
+.vital.low .vital-bar i { background: #e0705a; box-shadow: none; }
+.vital-w { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 8px; font-size: 11.5px; }
+
+/* ── 1画面の文字を減らす ── */
+.hero .e-read, .hero .polaroid.empty, .hello i { display: none; }
+.scene { height: 300px; }
+.vital { cursor: pointer; } .vital-w { display: none; } .vital.open .vital-w { display: flex; }
+.vital-m { display: none; }
+.now-s { font-size: 12.5px; color: var(--ink-3); }
+.tree-card .legend, .tree-card .tree-meta .sub { display: none; }
+#meView:not(.open) .card:not(.tree-card), #meView:not(.open) .know, #meView:not(.open) .body-link { display: none; }
+.me-more { display: block; margin: 14px auto 0; min-height: 44px; }
+
 /* 写真・宝箱・ゲーム・ヘルプ */
 .viewer, .chest-layer, .game-layer, .help-layer { position: fixed; inset: 0; z-index: 66; }
 .viewer[hidden], .chest-layer[hidden], .game-layer[hidden], .help-layer[hidden] { display: none; }

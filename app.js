@@ -210,6 +210,30 @@ const STAGES = [[1, '芽'], [3, '若木'], [6, '木'], [10, '大きな木'], [15
 const stageOf = (lv) => STAGES.reduce((a, [n, t]) => (lv >= n ? t : a), '芽');
 const nextStage = (lv) => STAGES.find(([n]) => n > lv) || null;
 let sceneN = 0;
+// 元気ゲージ（0〜100）。クエストをクリアすると上がり、放っておくと下がる。日ごとの集計から毎回計算するので端末が違っても同じ値になる
+//   毎朝 −10 / クエスト1つ +3 / パーフェクト +6 / 運動なしの日 −5 / 外食1回 −4 / 記録のない日 −12
+function vital() {
+  const day = 86400000; const at = (s) => new Date(`${s}T12:00:00+09:00`).getTime(); const cl = (n) => Math.max(0, Math.min(100, n));
+  let g = 50; let prev = null; let before = 50; let why = [];
+  const tl = (state.timeline || []).filter((x) => x.date <= state.today);
+  const step = (x, isToday) => {
+    const w = [['朝の目減り', -10]];
+    if (x.doneCount) w.push([`クエスト ${x.doneCount}つ`, x.doneCount * 3]);
+    if (x.perfect) w.push(['パーフェクト', 6]);
+    if (!isToday && !((x.steps || 0) >= 4000 || x.workouts || x.mornings)) w.push(['運動なし', -5]);
+    if (x.eatOut) w.push([`外食 ${x.eatOut}回`, -4 * x.eatOut]);
+    return w;
+  };
+  for (const x of tl) {
+    if (prev) { const gap = Math.round((at(x.date) - at(prev)) / day) - 1; if (gap > 0) g = cl(g - 12 * gap); }
+    const isToday = x.date === state.today; const w = step(x, isToday);
+    if (isToday) { before = g; why = w; }
+    g = cl(g + w.reduce((a, b) => a + b[1], 0)); prev = x.date;
+  }
+  if (prev !== state.today) { const gap = prev ? Math.round((at(state.today) - at(prev)) / day) - 1 : 0; if (gap > 0) g = cl(g - 12 * gap); before = g; why = [['朝の目減り', -10]]; if (gap > 0) why.unshift([`記録のない日 ${gap}日`, -12 * gap]); g = cl(g - 10); }
+  const mood = g >= 75 ? '絶好調' : g >= 50 ? '元気' : g >= 25 ? 'ちょっと元気がない' : 'ぐったり';
+  return { g, diff: g - before, why, mood };
+}
 const PHASES = {
   night: { sky: ['#050916', '#0d1a35', '#1d3049'], m: ['#18263f', '#111c30', '#0b1523'], ground: '#07120e', trunk: '#2b211a', leaf: ['#1c6451', '#2c8566', '#5fc095'], stars: 46, glow: '#dfe9ff' },
   dawn: { sky: ['#2a2b57', '#c66f8c', '#f8cb93'], m: ['#75678f', '#4a426b', '#2b2a47'], ground: '#121a1a', trunk: '#2b2019', leaf: ['#2c7659', '#4d9a6b', '#a3d28b'], stars: 10, glow: '#ffe2b0' },
@@ -235,7 +259,7 @@ function sceneSvg() {
     const n = d > 1 && R() < 0.22 ? 3 : 2;
     for (let i = 0; i < n; i += 1) { const side = n === 3 ? i - 1 : (i ? 1 : -1); grow(x2, y2, a + side * (0.3 + R() * 0.34) + (R() - 0.5) * 0.14, len * (0.66 + R() * 0.14), d - 1, Math.max(0.8, w * 0.64)); }
   })(150, gy(150) + 2, (R() - 0.5) * 0.12, len0, depth, 2.4 + depth * 0.95);
-  const done = state.day.doneCount; const vital = 0.5 + 0.5 * Math.min(1, done / Math.max(1, state.day.dailies.length - 2));
+  const done = state.day.doneCount; const vg = vital().g; const lush = 0.45 + 0.55 * (vg / 100);
   const lr = depth >= 6 ? 5 : depth >= 4 ? 6.5 : 8;
   const leaves = tips.map(([x, y]) => [0, 1, 2].map((k) => `<circle cx="${(x + (R() - 0.5) * lr * 1.6).toFixed(1)}" cy="${(y + (R() - 0.5) * lr * 1.3 - 1).toFixed(1)}" r="${(lr * (0.6 + R() * 0.6)).toFixed(1)}" fill="${P.leaf[k]}" opacity="${(0.55 + R() * 0.4).toFixed(2)}"/>`).join('')).join('');
   const perfects = state.character.counters?.perfectDays ?? state.timeline.filter((x) => x.perfect).length;
@@ -255,14 +279,16 @@ function sceneSvg() {
   const flies = Array.from({ length: Math.min(18, done * 2 + (ph === 'day' ? 0 : 2)) }, () => `<circle class="ff" cx="${(40 + S2() * 320).toFixed(0)}" cy="${(120 + S2() * 120).toFixed(0)}" r="1.6" style="animation-delay:${(-S2() * 9).toFixed(1)}s;animation-duration:${(7 + S2() * 6).toFixed(1)}s"/>`).join('');
   // 主人公：エネルギーが高い日は両手を上げ、夜や低い日は焚き火のそばに座る。金のマフラーが目印
   const px = 232; const py = gy(px) + 1; const dark = ph === 'day' ? '#0f2019' : '#04080a';
-  const pose = (e != null && e >= 80) ? 'cheer' : (ph === 'night' || ph === 'dusk' || (e != null && e < 50)) ? 'sit' : 'stand';
+  const pose = vg >= 75 ? 'cheer' : vg >= 50 ? 'stand' : vg >= 25 ? 'sit' : 'down';
   const scarf = (x, y) => `<path class="scarf" d="M${x} ${y}q-6 -1.5 -10 1.5q-3 2 -7 .5" stroke="#f3c05b" stroke-width="2.2"/>`;
-  const body = pose === 'sit'
+  const body = pose === 'down'
+    ? `<path d="M-12 -2.5L6 -2.5" stroke-width="6"/><path d="M6 -2L15 -1.5" stroke-width="3.6"/><circle cx="-16.5" cy="-3.4" r="3.7" fill="${dark}" stroke="none"/><path class="scarf" d="M-12 -1q-3 2 -8 1" stroke="#f3c05b" stroke-width="2.2"/>`
+    : pose === 'sit'
     ? `<path d="M-2 -2L0 -14" stroke-width="6.4"/><path d="M-2 -2L6 -6L9 0" stroke-width="3.6"/><path d="M0 -11L7 -7" stroke-width="2.8"/><circle cx="1" cy="-19.6" r="3.7" fill="${dark}" stroke="none"/>${scarf(0, -15)}`
     : `<path d="M-2.5 0L-1 -13M3 0L1 -13" stroke-width="3.6"/><path d="M0 -13L0 -25" stroke-width="6.4"/><circle cx="0" cy="-30.6" r="3.7" fill="${dark}" stroke="none"/>${pose === 'cheer' ? '<path d="M0 -23L-7.5 -34M0 -23L7.5 -34" stroke-width="2.8"/>' : '<path d="M0 -23L-4 -14M0 -23L6 -17" stroke-width="2.8"/><path d="M7 0L6.4 -31" stroke-width="1.3"/>'}${scarf(0, -26)}`;
   const fire = pose === 'sit' ? `<g transform="translate(17 0)"><circle r="30" cy="-6" fill="url(#${id}h)" stroke="none"/><path d="M-5 0L5 -2M-5 -2L5 0" stroke="#3a2a1e" stroke-width="2"/><path class="flame" d="M0 -1C-5 -6 -1 -9 0 -15C2 -9 5 -7 0 -1Z" fill="#ffb347" stroke="none"/><path class="flame f2" d="M0 -1C-2.5 -4 -.5 -6 0 -9C1 -6 2.5 -4.5 0 -1Z" fill="#fff1c2" stroke="none"/></g>` : '';
   const figure = `<g class="me-fig ${pose}" transform="translate(${px} ${py.toFixed(1)})" stroke="${dark}">${fire}${body}</g>`;
-  return `<svg class="scenery ${ph}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" role="img" aria-label="今日の風景">
+  return `<svg class="scenery ${ph}" style="filter:saturate(${(0.35 + vg / 100 * 0.75).toFixed(2)})" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" role="img" aria-label="今日の風景">
     <defs><linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.sky[0]}"/><stop offset=".55" stop-color="${P.sky[1]}"/><stop offset=".85" stop-color="${P.sky[2]}"/></linearGradient>
       <radialGradient id="${id}g"><stop offset="0" stop-color="${P.glow}" stop-opacity=".9"/><stop offset="1" stop-color="${P.glow}" stop-opacity="0"/></radialGradient>
       <linearGradient id="${id}f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.ground}" stop-opacity="0"/><stop offset="1" stop-color="#0a1411"/></linearGradient>
@@ -272,7 +298,7 @@ function sceneSvg() {
     <ellipse class="mist" cx="210" cy="206" rx="230" ry="10" fill="#fff" opacity=".13" filter="url(#${id}m)" stroke="none"/>
     <path d="${ridge(15, 222, 22)}" fill="${P.m[2]}" stroke="none"/>
     <path d="${ground}" fill="${P.ground}" stroke="none"/><g class="grass" stroke="${P.leaf[1]}">${grass}</g><g stroke="none" filter="url(#${id}l)">${flowers}</g>
-    <g class="tree-g"><g class="wood" stroke="${P.trunk}">${segs.join('')}</g><g class="foliage" stroke="none" style="opacity:${vital.toFixed(2)}">${leaves}</g><g class="blossoms" filter="url(#${id}l)">${blossoms}</g></g>
+    <g class="tree-g"><g class="wood" stroke="${P.trunk}">${segs.join('')}</g><g class="foliage" stroke="none" style="opacity:${lush.toFixed(2)}">${leaves}</g><g class="blossoms" filter="url(#${id}l)">${blossoms}</g></g>
     ${figure}<g class="flies" filter="url(#${id}l)">${flies}</g><rect y="${H - 70}" width="${W}" height="70" fill="url(#${id}f)" stroke="none"/></svg>`;
 }
 
@@ -343,6 +369,7 @@ function renderHero() {
       <button class="e-read" data-cat="sleep" aria-label="睡眠と体感を記録"><b id="energyNum" class="${e == null ? 'none' : e >= 80 ? 'hi' : ''}">${e ?? '?'}</b><span><i>今日のエネルギー</i><em>${e == null ? '睡眠と体感を入れると出ます' : e >= 80 ? 'ハイエネルギー' : `80まで あと${80 - e}`}</em></span></button>
       ${(d.photos || []).length ? `<span class="polaroid"><img data-src="${photoUrl(viewDate, d.photos[0].id)}" alt="" data-view="${d.photos[0].id}"></span>` : (isToday ? `<button class="polaroid empty" data-act="photo" aria-label="今日の一枚を残す">${CAM}<i>今日の一枚</i></button>` : '')}
     </div>
+    ${isToday ? (() => { const vt = vital(); return `<div class="vital ${vt.g < 25 ? 'low' : ''}" data-act="vital" role="button" aria-label="元気の内訳を見る"><div class="vital-h"><b>元気</b><span class="vital-n">${vt.g}</span><span class="vital-m">${vt.mood}</span><span class="vital-d ${vt.diff < 0 ? 'dn' : 'up'}">今日 ${vt.diff >= 0 ? '+' : '−'}${Math.abs(vt.diff)}</span></div><div class="vital-bar"><i style="width:${vt.g}%"></i></div><div class="vital-w">${vt.why.map(([t, n]) => `<span class="${n < 0 ? 'dn' : 'up'}">${esc(t)} ${n >= 0 ? '+' : '−'}${Math.abs(n)}</span>`).join('')}</div></div>`; })() : ''}
     <div class="eparts">${parts.map((p) => `<span>${esc(p.name)} <b>${p.v}</b></span>`).join('') || `<span>${esc(ch.purpose || 'ハイエネルギーで生きる')}</span>`}${ch.energyStreak > 1 ? `<span class="gold">ハイエネルギー ${ch.energyStreak}日連続</span>` : ''}</div>
     ${v ? `<button class="voice" ${v.cat ? `data-cat="${v.cat}"` : v.go ? `data-go="${v.go}"` : 'data-go="me"'}><span class="vk">${esc(v.k)}</span><span class="vt">${esc(v.t)}</span></button>` : ''}
     <div class="hero-stats">${STAT_KEYS.map((k) => { const s = state.stats[k]; return `<div class="stat" id="stat-${k}"><div class="stat-name"><i style="background:${STAT_COLOR[k]}"></i>${esc(s.name)}<b>Lv ${s.lv}</b></div><div class="thin"><i style="width:${pct(s.cur / s.next)};background:${STAT_COLOR[k]}"></i></div><div class="stat-xp">${s.cur} / ${s.next}</div></div>`; }).join('')}</div>`;
@@ -1264,6 +1291,7 @@ function insightCard(i) {
   return `<div class="ins ${i.diff >= 0.3 ? 'up' : i.diff <= -0.3 ? 'down' : ''}">${tileHtml(i.cat, cat.color)}<div><b>${esc(insTitle(i))}${Math.abs(i.diff) >= 0.3 ? `<em>${i.diff > 0 ? '+' : ''}${i.diff.toFixed(1)}</em>` : ''}</b>
     <div class="cmp-row"><span>${esc(i.a)}（${i.nA}日）</span>${bar(i.avgA, true)}</div><div class="cmp-row"><span>${esc(i.b)}（${i.nB}日）</span>${bar(i.avgB, false)}</div></div></div>`;
 }
+var meOpen = false;
 function renderMe() {
   const ch = state.character; const c = ch.counters || {}; const ins = insights();
   localStorage.setItem('lq-ins-seen', String(ins.unlocked));
@@ -1282,12 +1310,13 @@ function renderMe() {
   const locked = ins.list.filter((i) => !i.unlocked).sort((p, q) => p.need - q.need);
   const series = (k) => tl.slice(-30).map((x) => x[k]);
   const r = 34; const cc = 2 * Math.PI * r;
+  $('#meView').classList.toggle('open', meOpen);
   $('#meView').innerHTML = `<div class="grid2"><div class="col">
     <article class="card tree-card"><button class="big-tree scene" data-act="tree" aria-label="木をつつく">${sceneSvg()}</button><div id="leafWord" class="leaf-word" hidden></div>
       <div class="tree-meta">${faceHtml('lg')}<div class="protag">主人公</div><div class="pname">${esc(ch.name)}</div><div class="lvl">Lv <b>${ch.level}</b><span>${stageOf(ch.level)}・${ins.days}日目</span></div><div class="sub">${ns ? `Lv ${ns[0]} で「${ns[1]}」に育つ` : 'いちばん大きく育ちました'}・あと ${near.left} XP（${esc(state.stats[near.k].name)}）で次のレベル</div></div>
-      <div class="legend"><span>金のマフラーの人があなた</span><span>木はレベルで育つ</span><span>葉は今日のクエストで茂る</span><span>蛍は今日クリアした数</span><span>花はパーフェクトの日</span><span>空の光は今日のエネルギー</span></div>
+      <div class="legend"><span>金のマフラーの人があなた。元気が減ると座り、なくなると倒れる</span><span>木はレベルで育つ</span><span>葉は今日のクエストで茂る</span><span>蛍は今日クリアした数</span><span>花はパーフェクトの日</span><span>空の光は今日のエネルギー</span></div>
       <div class="mstats">${STAT_KEYS.map((k) => { const s = state.stats[k]; return `<div class="mstat"><div class="stat-name"><i style="background:${STAT_COLOR[k]}"></i>${esc(s.name)}<b>Lv ${s.lv}</b><span>${s.cur} / ${s.next}</span></div><div class="thin"><i style="width:${pct(s.cur / s.next)};background:${STAT_COLOR[k]}"></i></div></div>`; }).join('')}</div>
-      <p class="purpose">${esc(ch.purpose || 'ハイエネルギーで生きる')}</p></article>
+      <button class="link-btn me-more" data-act="me-more">${meOpen ? '閉じる' : 'これまでの記録と傾向を見る'}</button></article>
     <article class="card"><div class="card-head"><h2>これまでの記録</h2><span class="sub">累計 ${ch.totalXp.toLocaleString()} XP</span></div>
       <div class="facts">${facts.map(([n, v, u]) => `<div><b>${v}<small>${u}</small></b><span>${n}</span></div>`).join('')}</div>
       ${best ? `<button class="best" data-goto-day="${best.date}"><span>いちばん調子がよかった日</span><b>${fmtDate(best.date)}・エネルギー ${best.energy}</b>${CHEV}</button>` : ''}</article>
@@ -1579,6 +1608,7 @@ document.addEventListener('click', async (ev) => {
     if (act === 'mq-carry') return apply(await api('/api/main', { method: 'POST', body: { date: viewDate, title: state.carryMain.title, stat: state.carryMain.stat } }), true);
     if (act === 'photo') { $('#photoInput').click(); return; }
     if (act === 'face') { $('#faceInput').click(); return; }
+    if (act === 'me-more') { meOpen = !meOpen; return renderMe(); }
     if (act === 'skip') { skipped.add(ds.skip); return renderNext(); }
     if (act === 'bgm') { bgm = !bgm; localStorage.setItem('lq-bgm', bgm ? 'on' : 'off'); if (bgm) bgmStart(); else bgmStop(); renderBgmBtn(); return openHelp(); }
     if (act === 'chest') return openChest();
@@ -1644,6 +1674,8 @@ load().catch((e) => {
   if (GH && !backend?.settings.token && !backend?.settings.demo) return;
   document.body.insertAdjacentHTML('afterbegin', `<div class="card" style="margin:24px">読み込めませんでした：${esc(e.message)}</div>`);
 });
+
+document.addEventListener('click', (e) => { const v = e.target.closest('.vital'); if (v) v.classList.toggle('open'); });
 
 // ── 音：自然音のBGMと、押したときの音。音源ファイルは使わず、その場で鳴らす ──
 var bgm = localStorage.getItem('lq-bgm') !== 'off';
