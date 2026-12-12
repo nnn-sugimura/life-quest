@@ -2,6 +2,23 @@
  "_note": "100gあたりの目安。日本食品標準成分表をもとにした概算。unit は「1個・1杯」などの1単位の重さ(g) ／ 2026-12-12: 手持ちの野菜と Horizon Farms の肉・魚を追加（product: true）。栄養は100gあたりの一般的な生の値で、商品ページの表示値ではない（目安）。",
  "foods": [
   {
+   "name": "卵",
+   "aliases": [
+    "たまご",
+    "玉子",
+    "ゆで卵"
+   ],
+   "kcal": 142,
+   "p": 12.2,
+   "f": 10.2,
+   "c": 0.4,
+   "unit": 50,
+   "unitName": "個",
+   "group": "肉・魚・卵",
+   "product": true,
+   "yomi": "たまご"
+  },
+  {
    "name": "ご飯",
    "aliases": [
     "白米",
@@ -142,7 +159,7 @@
    "c": 0.1,
    "unit": 250,
    "unitName": "枚",
-   "group": "肉と魚"
+   "group": "肉・魚・卵"
   },
   {
    "name": "鶏もも",
@@ -156,7 +173,7 @@
    "c": 0.0,
    "unit": 250,
    "unitName": "枚",
-   "group": "肉と魚"
+   "group": "肉・魚・卵"
   },
   {
    "name": "ささみ",
@@ -169,7 +186,7 @@
    "c": 0.1,
    "unit": 50,
    "unitName": "本",
-   "group": "肉と魚"
+   "group": "肉・魚・卵"
   },
   {
    "name": "サラダチキン",
@@ -180,7 +197,7 @@
    "c": 0.5,
    "unit": 110,
    "unitName": "個",
-   "group": "肉と魚"
+   "group": "肉・魚・卵"
   },
   {
    "name": "豚ロース",
@@ -194,7 +211,7 @@
    "c": 0.2,
    "unit": 100,
    "unitName": "枚",
-   "group": "肉と魚"
+   "group": "肉・魚・卵"
   },
   {
    "name": "豚ヒレ",
@@ -207,7 +224,7 @@
    "c": 0.3,
    "unit": 100,
    "unitName": "枚",
-   "group": "肉と魚"
+   "group": "肉・魚・卵"
   },
   {
    "name": "牛もも",
@@ -221,7 +238,7 @@
    "c": 0.4,
    "unit": 100,
    "unitName": "枚",
-   "group": "肉と魚"
+   "group": "肉・魚・卵"
   },
   {
    "name": "焼肉",
@@ -234,7 +251,7 @@
    "c": 0.3,
    "unit": 150,
    "unitName": "人前",
-   "group": "肉と魚"
+   "group": "肉・魚・卵"
   },
   {
    "name": "サーモン",
@@ -248,7 +265,7 @@
    "c": 0.1,
    "unit": 80,
    "unitName": "切れ",
-   "group": "肉と魚"
+   "group": "肉・魚・卵"
   },
   {
    "name": "まぐろ",
@@ -262,7 +279,7 @@
    "c": 0.1,
    "unit": 80,
    "unitName": "人前",
-   "group": "肉と魚"
+   "group": "肉・魚・卵"
   },
   {
    "name": "さば",
@@ -276,7 +293,7 @@
    "c": 0.3,
    "unit": 80,
    "unitName": "切れ",
-   "group": "肉と魚"
+   "group": "肉・魚・卵"
   },
   {
    "name": "刺身",
@@ -289,7 +306,7 @@
    "c": 0.1,
    "unit": 80,
    "unitName": "人前",
-   "group": "肉と魚"
+   "group": "肉・魚・卵"
   },
   {
    "name": "寿司",
@@ -303,22 +320,6 @@
    "c": 26.0,
    "unit": 40,
    "unitName": "貫"
-  },
-  {
-   "name": "卵",
-   "aliases": [
-    "たまご",
-    "玉子",
-    "ゆで卵"
-   ],
-   "kcal": 142,
-   "p": 12.2,
-   "f": 10.2,
-   "c": 0.4,
-   "unit": 50,
-   "unitName": "個",
-   "group": "ほか",
-   "product": true
   },
   {
    "name": "納豆",
@@ -733,7 +734,7 @@
    "c": 0,
    "unit": 500,
    "yomi": "とりももかわつき",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "code": "PL203",
    "url": "https://www.horizonfarms.jp/products/pl203",
@@ -748,7 +749,7 @@
    "c": 0,
    "unit": 500,
    "yomi": "ほねつきとりもも",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "code": "PL205",
    "url": "https://www.horizonfarms.jp/products/pl205",
@@ -765,7 +766,7 @@
    "c": 0,
    "unit": 400,
    "yomi": "とりももかわなし",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "code": "PL400",
    "url": "https://www.horizonfarms.jp/products/pl400",
@@ -780,7 +781,7 @@
    "c": 0,
    "unit": 500,
    "yomi": "とりむねかわつき",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "code": "PL202",
    "url": "https://www.horizonfarms.jp/products/pl202",
@@ -797,7 +798,7 @@
    "c": 0,
    "unit": 400,
    "yomi": "とりむねかわなし",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "code": "PL404",
    "url": "https://www.horizonfarms.jp/products/pl404",
@@ -814,7 +815,7 @@
    "c": 0,
    "unit": 500,
    "yomi": "とりむねひきにく",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "code": "PL206",
    "url": "https://www.horizonfarms.jp/products/pl206",
@@ -829,7 +830,7 @@
    "c": 0,
    "unit": 500,
    "yomi": "てばさき",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "code": "PL207",
    "url": "https://www.horizonfarms.jp/products/pl207",
@@ -846,7 +847,7 @@
    "c": 0,
    "unit": 400,
    "yomi": "てばなか",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "code": "PL402",
    "url": "https://www.horizonfarms.jp/products/pl402",
@@ -861,7 +862,7 @@
    "c": 0,
    "unit": 500,
    "yomi": "どらむすてぃっく",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "code": "PL204",
    "url": "https://www.horizonfarms.jp/products/pl204",
@@ -876,7 +877,7 @@
    "c": 0,
    "unit": 500,
    "yomi": "ひざなんこつ",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "code": "PL210",
    "url": "https://www.horizonfarms.jp/products/pl210",
@@ -891,7 +892,7 @@
    "c": 0.4,
    "unit": 500,
    "yomi": "やげんなんこつ",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "code": "PL211",
    "url": "https://www.horizonfarms.jp/products/pl211",
@@ -908,7 +909,7 @@
    "c": 0,
    "unit": 1000,
    "yomi": "たーきーれっぐ",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "code": "PL304",
    "url": "https://www.horizonfarms.jp/products/pl304",
@@ -925,7 +926,7 @@
    "c": 0,
    "unit": 450,
    "yomi": "ほき",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "code": "SF705",
    "url": "https://www.horizonfarms.jp/products/sf705",
@@ -943,7 +944,7 @@
    "c": 0.3,
    "unit": 1000,
    "yomi": "むきえび",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "code": "SF760",
    "url": "https://www.horizonfarms.jp/products/sf760",
@@ -960,7 +961,7 @@
    "c": 1,
    "unit": 320,
    "yomi": "なまそーせーじ",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "code": "SS601",
    "url": "https://www.horizonfarms.jp/products/ss601",
@@ -975,7 +976,7 @@
    "c": 5,
    "unit": 200,
    "yomi": "みーとぼーる",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "code": "PK390",
    "url": "https://www.horizonfarms.jp/products/pk390",
@@ -992,7 +993,7 @@
    "c": 0.3,
    "unit": 200,
    "yomi": "べーこん",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "unitName": "パック"
   },
@@ -1007,7 +1008,7 @@
    "c": 0.1,
    "unit": 1000,
    "yomi": "らむしょるだー",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "code": "LB240",
    "url": "https://www.horizonfarms.jp/products/lb240",
@@ -1022,7 +1023,7 @@
    "c": 0,
    "unit": 300,
    "yomi": "らむすぺありぶ",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "code": "LB230",
    "url": "https://www.horizonfarms.jp/products/lb230",
@@ -1039,7 +1040,7 @@
    "c": 0,
    "unit": 300,
    "yomi": "らむなかおちかるび",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "code": "LB256",
    "url": "https://www.horizonfarms.jp/products/lb256",
@@ -1054,7 +1055,7 @@
    "c": 2,
    "unit": 500,
    "yomi": "らむればー",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "code": "LB290",
    "url": "https://www.horizonfarms.jp/products/lb290",
@@ -1069,7 +1070,7 @@
    "c": 0.2,
    "unit": 1000,
    "yomi": "らむはつ",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "code": "LB291",
    "url": "https://www.horizonfarms.jp/products/lb291",
@@ -1084,7 +1085,7 @@
    "c": 1,
    "unit": 100,
    "yomi": "らむないぞうひきにく",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "code": "LB531",
    "url": "https://www.horizonfarms.jp/products/lb531",
@@ -1102,7 +1103,7 @@
    "c": 0.5,
    "unit": 200,
    "yomi": "いのししかたろーす",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "code": "EL368",
    "url": "https://www.horizonfarms.jp/products/el368",
@@ -1119,7 +1120,7 @@
    "c": 0.2,
    "unit": 200,
    "yomi": "ぎゅうばら",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "code": "BF153",
    "url": "https://www.horizonfarms.jp/products/bf153",
@@ -1134,7 +1135,7 @@
    "c": 0,
    "unit": 300,
    "yomi": "ぎゅうほほにく",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "unitName": "パック"
   },
@@ -1147,7 +1148,7 @@
    "c": 0,
    "unit": 300,
    "yomi": "ぎゅうかたばら",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "unitName": "パック"
   },
@@ -1162,7 +1163,7 @@
    "c": 0.2,
    "unit": 1000,
    "yomi": "ぶたもも",
-   "group": "肉と魚",
+   "group": "肉・魚・卵",
    "product": true,
    "code": "PK355",
    "url": "https://www.horizonfarms.jp/products/pk355",

@@ -1837,7 +1837,7 @@ function howto(force) {
 setTimeout(() => howto(false), 1200);
 
 // 食材リスト（seed/foods.json）。食事の画面で、さがして押すだけで記録できる。product: true の製品は先頭に出す
-var foodHow = ''; var foodGroup = localStorage.getItem('lq-food-group') || '肉と魚'; var foods = []; var picked = new Map();
+var foodHow = ''; var foodGroup = localStorage.getItem('lq-food-group'); if (!['肉・魚・卵', '野菜', 'ほか'].includes(foodGroup)) foodGroup = '肉・魚・卵'; var foods = []; var picked = new Map();
 const kana = (s) => String(s || '').toLowerCase().replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 const YOMI = { ご飯: 'ごはん', 玄米ご飯: 'げんまい', 食パン: 'しょくぱん', 鶏むね: 'とりむね', 鶏もも: 'とりもも', 豚ロース: 'ぶたろーす', 豚ヒレ: 'ぶたひれ', 牛もも: 'ぎゅうもも', 焼肉: 'やきにく', 刺身: 'さしみ', 寿司: 'すし', 卵: 'たまご', 納豆: 'なっとう', 豆腐: 'とうふ', 牛乳: 'ぎゅうにゅう', 玉ねぎ: 'たまねぎ', 味噌汁: 'みそしる', 唐揚げ: 'からあげ', 牛丼: 'ぎゅうどん', 全粒粉パスタ: 'ぜんりゅうふん', 甘酒: 'あまざけ', 味噌: 'みそ' };
 function foodPickHtml(q) {
@@ -1845,8 +1845,8 @@ function foodPickHtml(q) {
   const list = foods.filter((f) => (k || (f.group || 'ほか') === foodGroup)).filter((f) => !k || kana(f.name).includes(k) || kana(f.label).includes(k) || (f.yomi || YOMI[f.name] || '').includes(k) || (f.aliases || []).some((a) => kana(a).includes(k)));
   const sel = [...picked].map(([name, n]) => { const f = foods.find((x) => x.name === name) || {}; return `<span class="pk"><button type="button" data-act="f-sub" data-name="${esc(name)}" aria-label="減らす">−</button><b>${esc(f.label || name)}</b><i>${f.unitName ? `${n}${esc(f.unitName)}` : `${n * (f.unit || 100)}g`}</i><button type="button" data-act="f-add" data-half="1" data-name="${esc(name)}" aria-label="増やす">＋</button></span>`; }).join('');
   const kcal = [...picked].reduce((a, [name, n]) => { const f = foods.find((x) => x.name === name); return a + (f ? f.kcal * (f.unit || 100) / 100 * n : 0); }, 0);
-  return `${picked.size ? `<div class="pks">${sel}</div><div class="fhow">${['圧力', '低温調理', '炒め', '焼き', '煮る', '茹でる', '生'].map((h) => `<button type="button" class="${h === foodHow ? 'on' : ''}" data-fhow="${h}">${h}</button>`).join('')}</div><button type="button" class="btn gold now-go" data-act="f-send"><span>食べた</span><small>${Math.round(kcal)} kcal</small></button>` : ''}
-    <div class="fgroups">${['肉と魚', '野菜', 'ほか'].map((g) => `<button type="button" class="${g === foodGroup ? 'on' : ''}" data-fgroup="${g}">${g}</button>`).join('')}</div>
+  return `${picked.size ? `<div class="pk-h">えらんだ食材 ${picked.size}つ（いくつでも足せます）</div><div class="pks">${sel}</div><div class="fhow">${['圧力', '低温調理', '炒め', '焼き', '煮る', '茹でる', '生'].map((h) => `<button type="button" class="${h === foodHow ? 'on' : ''}" data-fhow="${h}">${h}</button>`).join('')}</div><button type="button" class="btn gold now-go" data-act="f-send"><span>食べた</span><small>${Math.round(kcal)} kcal</small></button>` : ''}
+    <div class="fgroups">${['肉・魚・卵', '野菜', 'ほか'].map((g) => `<button type="button" class="${g === foodGroup ? 'on' : ''}" data-fgroup="${g}">${g}</button>`).join('')}</div>
     <div class="fitems">${list.length ? list.map((f) => `<button type="button" class="fitem ${picked.has(f.name) ? 'on' : ''}" data-act="f-add" data-name="${esc(f.name)}"><b>${esc(f.label || f.name)}</b><span>${f.unitName ? `1${esc(f.unitName)} ` : ''}${f.unit || 100}g・${Math.round(f.kcal * (f.unit || 100) / 100)}kcal</span></button>`).join('') : '<div class="empty">見つかりません。「書いて入れる」から入れられます</div>'}</div>`;
 }
 document.addEventListener('input', (e) => { if (e.target.id === 'qSearch') $('#foodPick').innerHTML = foodPickHtml(e.target.value); });
