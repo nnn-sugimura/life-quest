@@ -231,7 +231,7 @@ function renderPage() {
   const auto = [m.steps ? `${m.steps.toLocaleString()}歩` : '', ...(m.workouts || []).slice(0, 2).map((w) => `${w.name || '運動'}${w.minutes ? ` ${w.minutes}分` : ''}`), m.sleep ? `睡眠 ${m.sleep}時間` : ''].filter(Boolean);
   el.innerHTML = `<div class="pg-h"><b>${dayNo(viewDate)}</b><span>ページ目</span><i>${fmtDate(viewDate)}</i></div>
     ${ps.length ? `<div class="pg-photos" data-n="${Math.min(ps.length, 3)}">${ps.slice(0, 3).map((p) => `<img data-src="${photoUrl(viewDate, p.id)}" alt="" data-view="${p.id}">`).join('')}<button data-act="photo" aria-label="写真を足す">＋</button></div>` : `<button class="pg-empty" data-act="photo">${CAM}<span>今日の1枚</span></button>`}
-    ${words ? `<p class="pg-words">${esc(words.length > 140 ? `…${words.slice(-140)}` : words)}</p>` : ''}
+    ${words ? `<button type="button" class="pg-words" data-act="pg-edit" aria-label="ことばを書き直す">${esc(words.length > 140 ? `…${words.slice(-140)}` : words)}</button>` : ''}
     <button class="pg-mic" data-act="mic">${MIC}<span>${words ? '話して書き足す' : '話して刻む'}</span></button>
     ${auto.length ? `<div class="pg-auto">${auto.map((a) => `<span>${esc(a)}</span>`).join('')}</div>` : ''}${pageCoach()}`;
 }
@@ -363,7 +363,7 @@ function sceneSvg() {
     : `<path d="M-2.5 0L-1 -13M3 0L1 -13" stroke-width="3.6"/><path d="M0 -13L0 -25" stroke-width="6.4"/><circle cx="0" cy="-30.6" r="3.7" fill="${dark}" stroke="none"/>${pose === 'cheer' ? '<path d="M0 -23L-7.5 -34M0 -23L7.5 -34" stroke-width="2.8"/>' : '<path d="M0 -23L-4 -14M0 -23L6 -17" stroke-width="2.8"/><path d="M7 0L6.4 -31" stroke-width="1.3"/>'}${scarf(0, -26)}`;
   const fire = pose === 'sit' ? `<g transform="translate(17 0)"><circle r="30" cy="-6" fill="url(#${id}h)" stroke="none"/><path d="M-5 0L5 -2M-5 -2L5 0" stroke="#3a2a1e" stroke-width="2"/><path class="flame" d="M0 -1C-5 -6 -1 -9 0 -15C2 -9 5 -7 0 -1Z" fill="#ffb347" stroke="none"/><path class="flame f2" d="M0 -1C-2.5 -4 -.5 -6 0 -9C1 -6 2.5 -4.5 0 -1Z" fill="#fff1c2" stroke="none"/></g>` : '';
   const figure = `<g class="me-fig ${pose}" transform="translate(${px} ${py.toFixed(1)})" stroke="${dark}">${fire}${body}</g>`;
-  return `<svg class="scenery ${ph}" style="filter:saturate(${(0.35 + vg / 100 * 0.75).toFixed(2)})" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" role="img" aria-label="今日の風景">
+  return `<svg class="scenery ${ph}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" role="img" aria-label="今日の風景">
     <defs><linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.sky[0]}"/><stop offset=".55" stop-color="${P.sky[1]}"/><stop offset=".85" stop-color="${P.sky[2]}"/></linearGradient>
       <radialGradient id="${id}g"><stop offset="0" stop-color="${P.glow}" stop-opacity=".9"/><stop offset="1" stop-color="${P.glow}" stop-opacity="0"/></radialGradient>
       <linearGradient id="${id}f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.ground}" stop-opacity="0"/><stop offset="1" stop-color="#0a1411"/></linearGradient>
@@ -597,7 +597,7 @@ function renderEntries() {
     ${es.length ? es.slice().reverse().map((e) => {
       const [t, s] = entryText(e);
       const cat = CATS.find((c) => c.id === KIND_CAT[e.kind]) || CATS.find((c) => c.id === 'diary');
-      return `<div class="entry ${e.pending ? 'pending' : ''}">${tileHtml(cat.id, cat.color)}<div class="e-main">${esc(t)}<div class="e-sub">${esc(s)}${e.pending ? '・確認中' : ''}</div></div><span class="e-time">${hhmm(e.ts)}</span><button class="x" data-del="${e.id}" aria-label="消す">${X_ICON}</button></div>`;
+      return `<div class="entry ${e.pending ? 'pending' : ''}">${tileHtml(cat.id, cat.color)}<div class="e-main">${esc(t)}<div class="e-sub">${esc(s)}${e.pending ? '・確認中' : ''}</div></div><span class="e-time">${hhmm(e.ts)}</span><button class="x ed" data-edit="${e.id}" aria-label="書き直す">✎</button><button class="x" data-del="${e.id}" aria-label="消す">${X_ICON}</button></div>`;
     }).join('') + pendHtml : (pendHtml || '<div class="empty">まだ記録がありません。＋ を押して記録してください</div>')}`;
 }
 
@@ -1722,7 +1722,7 @@ document.addEventListener('click', async (ev) => {
     if (ds.memoDel) return apply(await api('/api/memo', { method: 'POST', body: { action: 'del', id: ds.memoDel, date: viewDate } }), false);
     // 内省
     if (ds.dsub) { syncDraft(); dailySub = ds.dsub; renderTop(); return renderDaily(); }
-    if (ds.dailyDate) { closeOverlay(); dailySub = 'input'; draft = null; qShift = 0; switchTab('reflect'); return load(ds.dailyDate); }
+    if (ds.dailyDate) { closeOverlay(); draft = null; qShift = 0; switchTab('today'); await load(ds.dailyDate); const mb = $('#moreBox'); if (mb && ds.dailyDate !== state.today) mb.open = true; return; }
     if (ds.value) { syncDraft(); const dr = reportDraft(); dr.values = dr.values.includes(ds.value) ? dr.values.filter((v) => v !== ds.value) : [...dr.values, ds.value]; return renderDaily(); }
     if (act === 'q-next') { syncDraft(); qShift += 1; return renderDaily(); }
     if (act === 'q-use') { const ta = $('#rpText'); ta.value = `${ta.value.trim() ? `${ta.value.trim()}\n\n` : ''}【問い】${ds.q}\n`; syncDraft(); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); return; }
@@ -1747,6 +1747,11 @@ document.addEventListener('click', async (ev) => {
     }
     if (ds.cat) return openSheet(ds.cat);
     if (ds.go) { closeOverlay(); if ($('#logForm').classList.contains('open')) closeSheet(); if (ds.go === 'reflect') dailySub = 'input'; return switchTab(ds.go); }
+    if (ds.edit) { const e0 = (state.day.entries || []).find((x) => x.id === ds.edit); if (!e0) return; editBar('この記録を書き直す', e0.raw || '', async (text) => { await api('/api/entry', { method: 'DELETE', body: { id: e0.id, date: viewDate } }); const r = await api('/api/log', { method: 'POST', body: { text, date: viewDate } }); toast('書き直しました', '記'); apply(r, false); }); return; }
+    if (act === 'pg-edit') { editBar(`${fmtDate(viewDate)}のことば`, (state.day.review?.text || ''), async (text) => { const r = await api('/api/review', { method: 'POST', body: { date: viewDate, text, coach: false } }); toast('書き直しました', '記'); apply(r, false); }); return; }
+    if (act === 'edit-save') { const f = editFn; const text = val('#editTa'); editFn = null; $('#editBar')?.remove(); if (f && text) await f(text); return; }
+    if (act === 'edit-cancel') { editFn = null; $('#editBar')?.remove(); return; }
+    if (ds.mrow !== undefined) { moneyEdit = moneyEdit === ds.mrow ? '' : ds.mrow; return renderMoney(); }
     if (ds.del) { if (!confirm('この記録を消しますか？（経験値も計算し直します）')) return; return apply(await api('/api/entry', { method: 'DELETE', body: { id: ds.del, date: viewDate } }), false); }
     if (act === 'mq-set') { const title = val('#mqInput'); if (!title) return $('#mqInput').focus(); return apply(await api('/api/main', { method: 'POST', body: { date: viewDate, title, stat: $('#mqStat').value } }), true); }
     if (act === 'mq-toggle') return apply(await api('/api/main', { method: 'POST', body: { date: viewDate, toggle: true } }), true);
@@ -1857,9 +1862,9 @@ var fitAt = 0;
 const EX_NAME = { RUNNING: 'ランニング', TREADMILL: 'ランニング', WALKING: 'ウォーキング', HIKING: 'ウォーキング', BIKING: 'バイク', CYCLING: 'バイク', SPINNING: 'バイク', SWIMMING: '水泳', YOGA: 'ヨガ', HIIT: 'HIIT', INTERVAL_WORKOUT: 'HIIT', STRETCHING: 'ストレッチ' };
 async function syncFit(force) {
   if (!state) return setTimeout(syncFit, 2000);
-  if (!backend?.healthSummary || viewDate !== state.today || (!force && Date.now() - fitAt < 300000)) return; fitAt = Date.now();
-  let h; try { h = await backend.healthSummary(); } catch { return; }
-  const t = h?.[state.today]; if (!t || viewDate !== state.today) return;
+  if (!backend?.fitToday || viewDate !== state.today || (!force && Date.now() - fitAt < 300000)) return; fitAt = Date.now();
+  let t; try { t = await backend.fitToday(); } catch { return; }
+  if (!t || viewDate !== state.today) return;
   const lines = []; const raws = (state.day.entries || []).map((e) => e.raw || '').join('\n');
   if ((t.steps || 0) > (state.day.metrics.steps || 0) + 200) lines.push(`歩数 ${t.steps}`);
   for (const e of t.exercise || []) {
@@ -1944,7 +1949,7 @@ function renderMoney() {
     <div class="m-net ${net < 0 ? 'neg' : ''}"><span>収支${hasPlan ? '（予定をふくむ）' : ''}</span><b>${yen(net)}</b><i>円</i></div>
     <div class="m-three"><span><i>収入</i><b>${yen(inc)}</b></span><span><i>固定費</i><b>${yen(fixedC)}</b></span><span><i>変動費</i><b>${yen(vari)}</b></span></div>
     ${w ? `<div class="m-wait"><div class="m-wait-h">仕分け待ち ${waits.length}件</div><b>${esc(w.shop)}</b><span>${Number(w.d.slice(5, 7))}月${Number(w.d.slice(8))}日・${yen(w.y)}円</span><div class="chiprow">${MONEY_CATS.map((c) => `<button type="button" class="chip big" data-mfix="${esc(w.key)}" data-c="${c}">${c}</button>`).join('')}</div></div>` : ''}
-    <div class="m-cats">${cats.map(([c, v]) => `<button class="m-cat ${moneyOpen === c ? 'on' : ''}" data-mcat="${esc(c)}"><span><b>${esc(c)}</b><em>${yen(v)}</em></span><i style="width:${Math.max(2, Math.round(v / max * 100))}%"></i></button>${moneyOpen === c ? `<div class="m-rows">${cur.filter((r) => r.item !== '収入' && r.cat === c).sort((a, b) => b.y - a.y).map((r) => `<div><span>${Number(r.d.slice(8))}日</span><b>${esc(r.shop)}${r.plan ? '（予定）' : ''}</b><em>${yen(r.y)}</em></div>`).join('')}</div>` : ''}`).join('')}</div>
+    <div class="m-cats">${cats.map(([c, v]) => `<button class="m-cat ${moneyOpen === c ? 'on' : ''}" data-mcat="${esc(c)}"><span><b>${esc(c)}</b><em>${yen(v)}</em></span><i style="width:${Math.max(2, Math.round(v / max * 100))}%"></i></button>${moneyOpen === c ? `<div class="m-rows">${cur.filter((r) => r.item !== '収入' && r.cat === c).sort((a, b) => b.y - a.y).map((r) => `<button type="button" class="m-row" data-mrow="${esc(r.key)}"><span>${Number(r.d.slice(8))}日</span><b>${esc(r.shop)}${r.plan ? '（予定）' : ''}</b><em>${yen(r.y)}</em></button>${moneyEdit === r.key ? `<div class="chiprow m-recat">${MONEY_CATS.filter((x) => x !== c).map((x) => `<button type="button" class="chip" data-mfix="${esc(r.key)}" data-c="${x}">${x}</button>`).join('')}</div>` : ''}`).join('')}</div>` : ''}`).join('')}</div>
     <p class="j-note">${esc(moneyData.updated || '')} 時点</p></div>`;
 }
 
@@ -2107,3 +2112,12 @@ document.addEventListener('click', (e) => {
   else sfx('tap');
 }, true);
 renderBgmBtn();
+
+// 書き直し用の入力欄（記録・日記で共用）
+var editFn = null; var moneyEdit = '';
+function editBar(title, text, fn) {
+  $('#editBar')?.remove(); editFn = fn;
+  const el = document.createElement('div'); el.id = 'editBar'; el.className = 'mic-bar nosr';
+  el.innerHTML = `<div class="edit-h">${esc(title)}</div><textarea id="editTa" class="in" rows="4"></textarea><div class="mic-btns"><button type="button" class="btn" data-act="edit-cancel">やめる</button><button type="button" class="btn gold" data-act="edit-save">保存</button></div>`;
+  document.body.append(el); const ta = $('#editTa'); ta.value = text; ta.focus();
+}

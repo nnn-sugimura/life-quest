@@ -351,6 +351,22 @@ async function liveDays(force) {
   liveCache = { ...liveCache, at: Date.now(), days };
   return days;
 }
+// 歩数と運動だけを軽く取る（開くたびの自動記録用。心拍などの重いデータは取らない）
+let fitCache = { at: 0, day: null };
+export async function fitToday() {
+  if (settings.demo) { const r = await fetch(new URL('health-demo.json', import.meta.url)).catch(() => null); const d = r?.ok ? await r.json() : null; return d ? d[Object.keys(d).sort().pop()] : null; }
+  const core = await import('./lib/health-core.mjs'); const today = core.jstDate(0);
+  if (settings.google) {
+    if (Date.now() - fitCache.at < 240000 && fitCache.day) return fitCache.day;
+    if (!gAccess || gAccess.expiresAt - Date.now() < 60000) gAccess = await core.accessToken(settings.google);
+    const s = (await core.fetchDay(gAccess.token, today, ['steps', 'exercise'])).summary;
+    fitCache = { at: Date.now(), day: { steps: s.steps, exercise: s.exercise } };
+    return fitCache.day;
+  }
+  if (!settings.token) return null;
+  const r = await gh('contents/health/summary.json', { headers: { Accept: 'application/vnd.github.raw' } }).catch(() => null);
+  return r?.ok ? (await r.json())[today] || null : null;
+}
 export async function healthSummary(force = false) {
   // お試しモードでは、手元に置いた見本（health-demo.json）があればそれを使う（公開側には置かない）
   if (settings.demo) { const r = await fetch(new URL('health-demo.json', import.meta.url)).catch(() => null); return r?.ok ? r.json() : null; }

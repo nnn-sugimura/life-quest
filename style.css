@@ -884,3 +884,22 @@ img.av { object-fit: cover; }
 .b-table tbody tr.on{background:rgba(226,85,122,.10)}
 @media (max-width:600px){.b-tiles{grid-template-columns:repeat(2,1fr)}.hr-chart{height:120px}}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* 軽くする（2026-12-12）：iPhone では、動いている SVG の中のぼかしと、背景ぼかしが重い */
+.scenery [filter] { filter: none !important; }
+.scenery .aurora { display: none; }
+.scenery .mist, .scenery .foliage, .scenery .tw, .scenery .scarf { animation: none; }
+.scenery .tw:nth-child(9n) { animation: twinkle 4s ease-in-out infinite; }
+.scenery .ff:nth-child(n+7) { display: none; }
+.scenery .grass path:nth-child(2n) { display: none; }
+*, *::before, *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.top { background: rgba(8, 13, 11, .97); } .nav { background: rgba(8, 13, 11, .98); }
+.scene { position: relative; }
+.scene:has(.scenery.night)::after, .scene:has(.scenery.dusk)::after { content: ""; position: absolute; left: 0; right: 0; top: 6%; height: 34%; pointer-events: none; opacity: .55; background: linear-gradient(100deg, transparent 4%, rgba(110, 231, 183, .5) 28%, rgba(125, 160, 255, .38) 55%, rgba(190, 130, 255, .3) 76%, transparent 96%); -webkit-mask-image: radial-gradient(60% 70% at 50% 50%, #000 20%, transparent 75%); mask-image: radial-gradient(60% 70% at 50% 50%, #000 20%, transparent 75%); }
+/* 書き直し */
+.entry .x.ed { font-size: 15px; color: var(--ink-3); }
+.edit-h { font-family: var(--round); font-size: 15px; justify-self: start; }
+button.pg-words { border: 0; background: none; color: inherit; text-align: left; padding: 0; width: 100%; }
+.m-row { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; font-size: 13.5px; padding: 9px 8px; border: 0; border-bottom: 1px solid rgba(255, 255, 255, .05); background: none; color: var(--ink); text-align: left; width: 100%; }
+.m-row span { color: var(--ink-3); } .m-row b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .m-row em { font-style: normal; font-family: var(--round); }
+.m-recat { padding: 8px 4px 12px; }
