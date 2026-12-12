@@ -10,7 +10,7 @@ let state = null;
 let viewDate = null;
 let pollTimer = null;
 let firstPaint = true;
-let sound = localStorage.getItem('lq-sound') === 'on';
+let sound = localStorage.getItem('lq-sound') !== 'off';
 // GitHub だけで動かす版（GitHub Pages に置いたとき config.js で LQ_GH = true）
 const GH = !!window.LQ_GH;
 let backend = null;
@@ -349,35 +349,36 @@ function renderHero() {
 }
 
 // 次の一手：1つだけ
+// いま、これだけ：やることは常に1つだけ見せる。「あとにする」で次の候補へ
+var skipped = new Set();
 function renderNext() {
   const el = $('#nextAction');
   if (viewDate !== state.today) { el.hidden = true; return; }
   el.hidden = false;
   const d = state.day; const m = d.metrics; const done = doneCats(); const h = hourNow();
-  const q = (id) => d.dailies.find((x) => x.id === id) || { done: true };
+  const q = (id) => !(d.dailies.find((x) => x.id === id) || { done: true }).done;
   const saltNeed = h < 11 ? 1 : h < 16 ? 2 : 3;
   const C = (id) => CATS.find((c) => c.id === id);
-  const mk = (id, k, t, s, act = 'cat', btn = '記録する') => ({ cat: id, color: C(id)?.color || 'var(--sun)', k, t, s, act, btn });
-  let p = null;
-  if (!state.loginClaimed) p = { cat: 'main', color: 'var(--sun)', k: 'まずはここから', t: '今日の宝箱を開ける', s: '毎日ひとつ。7日目は大当たり確定', act: 'chest', btn: '開ける' };
-  else if (!q('morning').done && h < 12) p = mk('morning', '朝イチ', 'スマホより先に、小さな負荷を1つ', '外を歩く・冷水シャワー・億劫なことを1分でも');
-  else if (!done.sleep && h < 14) p = mk('sleep', '朝', '睡眠と体感エネルギーを入れる', '今日のエネルギーの土台になります');
-  else if (!q('salt').done && m.saltTimes < saltNeed) p = mk('salt', '水と塩', `白湯に塩を入れて飲む（${m.saltTimes + 1}回目）`, `1日3回・合計${state.saltTarget}g。今 ${m.saltG}g`);
-  else if (!done.food && h >= 10) p = mk('food', '食事', '食べたものを記録する', '何を・どれだけ。ざっくりで大丈夫');
-  else if (!q('walk').done && h >= 12) p = mk('move', '歩く', `あと ${Math.max(0, (d.stepsTarget || 6000) - m.steps).toLocaleString()} 歩`, `今日の目安 ${(d.stepsTarget || 6000).toLocaleString()}歩。早歩き20分でもクリア`);
-  else if (!q('breath').done) p = mk('breath', '呼吸', '呼吸法か瞑想を5分', '5秒吸って5秒吐く。仕事の合間や寝る前に');
-  else if (!q('read').done) p = mk('read', '読書', '本を1ページだけ読む', '1ページでもクリア');
-  else if (!q('cook').done && h >= 17) p = mk('cook', '自炊', '質の良い素材で1食つくる', 'レシピ帳から1タップで記録できます');
-  else if (!q('night').done && h >= 20) p = mk('night', '夜の引き算', '照明を落として、スマホを離す', 'ロウソク1本くらいの明るさへ');
-  else if (!state.day.review?.submittedAt && h >= 19) p = mk('diary', '内省', '今日を1行だけ振り返る', '問いに答えるだけ。相棒が返事を書きます', 'reflect', '書く');
-  else if (!done.photo) p = mk('photo', '思い出', '今日の一枚を残す', '食事でも景色でも', 'photo', '撮る');
-  if (!p) {
-    const left = d.dailies.filter((x) => !x.done).length;
-    el.innerHTML = `${tileHtml('main', 'var(--card-3)')}<div class="next-body"><div class="next-k">次の一手</div><div class="next-t">${left ? `残りのクエストは あと${left}つ` : '今日のクエストは全部クリア'}</div><div class="next-s">${left ? '下のクエストを押すと、そのまま記録できます' : '冒険でミニゲームを遊べます'}</div></div>`;
-    return;
-  }
-  el.innerHTML = `${tileHtml(p.cat, p.color)}<div class="next-body"><div class="next-k">次の一手・${esc(p.k)}</div><div class="next-t">${esc(p.t)}</div><div class="next-s">${esc(p.s)}</div></div>
-    <button class="btn gold" data-next="${p.act}" data-cat="${p.cat}">${p.btn}</button>`;
+  const mk = (ok, id, t, s, act = 'cat', btn = 'やった') => (ok ? { cat: id, color: C(id)?.color || 'var(--sun)', t, s, act, btn } : null);
+  const list = [
+    !state.loginClaimed ? { cat: 'chest', color: 'var(--sun)', t: '今日の宝箱を開ける', s: '毎日ひとつ。7日目は大当たり', act: 'chest', btn: '開ける' } : null,
+    mk(q('morning') && h < 12, 'morning', '朝イチに、小さな負荷を1つ', '外を歩く・冷水シャワー・億劫なことを1分'),
+    mk(!done.sleep && h < 14, 'sleep', 'よく眠れた？', '睡眠と、今の体感を入れる', 'cat', '入れる'),
+    mk(q('salt') && m.saltTimes < saltNeed, 'salt', '白湯に塩を入れて飲む', `${m.saltTimes + 1}回目・今日は ${m.saltG} / ${state.saltTarget}g`),
+    mk(!done.food && h >= 10, 'food', '食べたものを残す', 'ざっくりで大丈夫', 'cat', '入れる'),
+    mk(q('walk') && h >= 12, 'move', '外を歩く', `あと ${Math.max(0, (d.stepsTarget || 6000) - m.steps).toLocaleString()} 歩。早歩き20分でもいい`, 'cat', '入れる'),
+    mk(q('breath'), 'breath', '5分だけ、呼吸する', '5秒吸って、5秒吐く'),
+    mk(q('read'), 'read', '本を1ページ読む', '1ページでいい'),
+    mk(q('cook') && h >= 17, 'cook', '1食つくる', '質の良い素材で', 'cat', '入れる'),
+    mk(q('night') && h >= 20, 'night', '灯りを落として、スマホを離す', 'ロウソク1本くらいの明るさへ'),
+    mk(!state.day.review?.submittedAt && h >= 19, 'diary', '今日を1行だけ振り返る', '問いに答えるだけ', 'reflect', '書く'),
+    mk(!done.photo, 'photo', '今日の一枚を残す', '食事でも景色でも', 'photo', '撮る'),
+  ].filter(Boolean);
+  let rest = list.filter((x) => !skipped.has(x.cat)); if (!rest.length && list.length) { skipped.clear(); rest = list; }
+  const p = rest[0];
+  if (!p) { el.innerHTML = `<div class="now-k">いま、これだけ</div><div class="now-t">今日はもう十分。</div><div class="now-s">あとは好きに過ごそう。景色が今日のぶん育ちました</div>`; return; }
+  el.innerHTML = `<div class="now-k">いま、これだけ</div><div class="now-ic">${tileHtml(p.cat === 'chest' ? 'main' : p.cat, p.color)}</div><div class="now-t">${esc(p.t)}</div><div class="now-s">${esc(p.s)}</div>
+    <button class="btn gold now-go" data-next="${p.act}" data-cat="${p.cat}">${p.btn}</button>${rest.length > 1 ? `<button class="link-btn now-skip" data-act="skip" data-skip="${p.cat}">あとにする</button>` : ''}`;
 }
 
 const QUEST_CAT = { morning: 'morning', walk: 'move', salt: 'salt', read: 'read', breath: 'breath', reflect: 'diary', cook: 'cook', night: 'night', checkin: 'sleep', protein: 'food', move: 'move', expense: 'money' };
@@ -390,10 +391,8 @@ function questRing(q) {
 function renderQuests() {
   const d = state.day; const w = state.week; const th = Math.max(1, d.dailies.length - 2);
   const left = Math.max(0, th - d.doneCount);
-  $('#questPanel').innerHTML = `<div class="card-head"><h2>今日のクエスト</h2>${d.perfect ? '<span class="badge gold">パーフェクト</span>' : `<span class="sub">あと${left}つでパーフェクト</span>`}</div>
-    <div class="pips">${d.dailies.map((q) => `<i class="${q.done ? 'on' : ''}"></i>`).join('')}<b>${d.doneCount}<small> / ${d.dailies.length}</small></b></div>
-    <div class="quests">${d.dailies.map((q) => `<button class="quest ${q.done ? 'done' : ''}" id="q-${q.id}" data-quest="${q.id}">${questRing(q)}<b>${esc(QUEST_SHORT[q.id] || q.title)}</b><span>${q.done ? 'クリア' : esc(q.label || '')}</span><em>+${q.xp}</em></button>`).join('')}</div>
-    <div class="week">${w.days.map((x) => `<button class="${x.perfect ? 'pf' : ''} ${x.date === viewDate ? 'cur' : ''} ${x.date > state.today ? 'future' : ''}" ${x.date <= state.today ? `data-goto="${x.date}"` : 'disabled'}><span>${x.date === state.today ? '今日' : WD[new Date(`${x.date}T12:00:00+09:00`).getDay()]}</span><b>${x.hasData ? x.doneCount : '·'}</b></button>`).join('')}</div>`;
+  $('#questPanel').innerHTML = `<div class="card-head"><h2>今日の灯り</h2>${d.perfect ? '<span class="badge gold">パーフェクト</span>' : `<span class="sub">${d.doneCount} / ${d.dailies.length}・押すと入れられる</span>`}</div>
+    <div class="quests">${d.dailies.map((q) => `<button class="quest ${q.done ? 'done' : ''}" id="q-${q.id}" data-quest="${q.id}">${questRing(q)}<b>${esc(QUEST_SHORT[q.id] || q.title)}</b></button>`).join('')}</div>`;
 }
 
 function renderMain() {
@@ -976,7 +975,7 @@ function nextMoment() {
 }
 
 let actx = null;
-function sfx(kind) {
+function sfxOld(kind) {
   if (!sound) return;
   actx = actx || new (window.AudioContext || window.webkitAudioContext)();
   const notes = { xp: [1046], level: [523, 784, 1046], ach: [784, 1175], hit: [196] }[kind] || [660];
@@ -992,7 +991,7 @@ function sfx(kind) {
 // 報酬は「順番に」見せる。1つずつ音が上がっていく
 const PENTA = [523, 587, 659, 784, 880, 1046, 1175, 1318, 1568];
 let chain = 0;
-function note(i) {
+function noteOld(i) {
   if (!sound) return;
   actx = actx || new (window.AudioContext || window.webkitAudioContext)();
   const f = PENTA[Math.min(i, PENTA.length - 1)];
@@ -1364,6 +1363,8 @@ function openMenu() {
   const open = (state.tasks || []).filter((t) => t.status !== 'done').length;
   const row = (go, cat, col, t, s) => `<button class="menu-row" ${go}>${tileHtml(cat, col)}<div><b>${t}</b><span>${s}</span></div>${CHEV}</button>`;
   L.innerHTML = `<div class="menu-box"><div class="sheet-grip"></div>
+    ${row('data-go="reflect"', 'diary', '#b59ccf', '内省', '今夜の問い・カレンダー・これまで')}
+    ${row('data-go="quest"', 'main', '#f2c66a', '冒険', '宝箱・ボス・実績・思い出')}
     ${row('data-go="tasks"', 'main', '#8aa8ff', 'やること', open ? `${open}件` : 'タスクと明日の一手')}
     ${row('data-go="recipes"', 'cook', '#2fa8a0', 'レシピ帳', `${(state.recipes || []).length}品・1タップで自炊を記録`)}
     ${row('data-go="body"', 'move', '#e2557a', '体のデータ', '心拍・睡眠・HRV')}
@@ -1378,7 +1379,7 @@ function openHelp() {
       <div class="help-step"><span class="n">3</span><div><b>自分：木を育て、自分の取扱説明書を埋める</b><span>睡眠と体感（1〜5）を毎日入れると、調子がいい日の共通点が少しずつ判明します。</span></div></div>
       <div class="help-step"><span class="n">4</span><div><b>冒険：宝箱・ボス・ミニゲーム</b><span>毎日の宝箱、週のボス、月の大物、実績。続けるほど強くなります。</span></div></div>
     </div>
-    <div class="set-row"><button class="btn sm" data-act="sound">効果音 ${sound ? 'ON' : 'OFF'}</button>${backend?.settings.token ? '<button class="btn sm" data-act="keylink">鍵つきリンクをコピー</button>' : ''}</div>
+    <div class="set-row"><button class="btn sm" data-act="sound">押したときの音 ${sound ? 'ON' : 'OFF'}</button><button class="btn sm" id="bgmBtn2" data-act="bgm">自然の音 ${bgm ? 'ON' : 'OFF'}</button>${backend?.settings.token ? '<button class="btn sm" data-act="keylink">鍵つきリンクをコピー</button>' : ''}</div>
     <div class="card-head" style="margin-top:14px"><h2>文章で書くときの見本</h2></div>
     <table class="help-table">${CATS.filter((c) => c.id !== 'photo').map((c) => `<tr><td>${c.name}</td><td>${c.help}</td></tr>`).join('')}
       <tr><td>メイン</td><td><code>メイン 体: ジムに行く</code>　達成したら <code>メイン 完了</code></td></tr>
@@ -1578,6 +1579,8 @@ document.addEventListener('click', async (ev) => {
     if (act === 'mq-carry') return apply(await api('/api/main', { method: 'POST', body: { date: viewDate, title: state.carryMain.title, stat: state.carryMain.stat } }), true);
     if (act === 'photo') { $('#photoInput').click(); return; }
     if (act === 'face') { $('#faceInput').click(); return; }
+    if (act === 'skip') { skipped.add(ds.skip); return renderNext(); }
+    if (act === 'bgm') { bgm = !bgm; localStorage.setItem('lq-bgm', bgm ? 'on' : 'off'); if (bgm) bgmStart(); else bgmStop(); renderBgmBtn(); return openHelp(); }
     if (act === 'chest') return openChest();
     if (act === 'chest-open') return openChestNow();
     if (act === 'chest-close') return closeChest();
@@ -1641,3 +1644,115 @@ load().catch((e) => {
   if (GH && !backend?.settings.token && !backend?.settings.demo) return;
   document.body.insertAdjacentHTML('afterbegin', `<div class="card" style="margin:24px">読み込めませんでした：${esc(e.message)}</div>`);
 });
+
+// ── 音：自然音のBGMと、押したときの音。音源ファイルは使わず、その場で鳴らす ──
+var bgm = localStorage.getItem('lq-bgm') !== 'off';
+var sndOut = null, sfxBus = null, bgmBus = null, bgmNodes = [], bgmTimers = [], bgmOn = false, noiseBuf = null;
+function audio() {
+  actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+  if (!sndOut) {
+    sndOut = actx.createDynamicsCompressor(); sndOut.connect(actx.destination);
+    sfxBus = actx.createGain(); sfxBus.gain.value = 0.9; sfxBus.connect(sndOut);
+    const dl = actx.createDelay(1); dl.delayTime.value = 0.19; const fb = actx.createGain(); fb.gain.value = 0.28; const wet = actx.createGain(); wet.gain.value = 0.22;
+    sfxBus.connect(dl); dl.connect(fb).connect(dl); dl.connect(wet).connect(sndOut);
+    bgmBus = actx.createGain(); bgmBus.gain.value = 0; bgmBus.connect(sndOut);
+    noiseBuf = actx.createBuffer(1, actx.sampleRate * 3, actx.sampleRate); const ch = noiseBuf.getChannelData(0); let last = 0;
+    for (let i = 0; i < ch.length; i += 1) { const w = Math.random() * 2 - 1; last = (last + 0.04 * w) / 1.04; ch[i] = last * 5 + w * 0.15; }
+  }
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+// 木琴のような、丸くて余韻のある音
+function bell(f, at = 0, vol = 0.14, dur = 0.7) {
+  const a = audio(); const t0 = a.currentTime + at;
+  [[1, 1, 'sine'], [2, 0.32, 'sine'], [4.02, 0.12, 'sine'], [0.5, 0.2, 'triangle']].forEach(([m, v, type], i) => {
+    const o = a.createOscillator(); const g = a.createGain(); o.type = type; o.frequency.value = f * m;
+    const d = dur / (i === 0 ? 1 : i + 0.6);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol * v, t0 + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+    o.connect(g).connect(sfxBus); o.start(t0); o.stop(t0 + d + 0.05);
+  });
+}
+// 水滴や木をたたくような短い音
+function tok(f = 420, vol = 0.1, drop = 0.55) {
+  const a = audio(); const t0 = a.currentTime; const o = a.createOscillator(); const g = a.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(f, t0); o.frequency.exponentialRampToValueAtTime(f * drop, t0 + 0.07);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.11);
+  o.connect(g).connect(sfxBus); o.start(t0); o.stop(t0 + 0.14);
+}
+function swish(up = true, vol = 0.05) {
+  const a = audio(); const t0 = a.currentTime; const s = a.createBufferSource(); s.buffer = noiseBuf; const f = a.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.2; const g = a.createGain();
+  f.frequency.setValueAtTime(up ? 500 : 2400, t0); f.frequency.exponentialRampToValueAtTime(up ? 2600 : 420, t0 + 0.22);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.06); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.26);
+  s.connect(f).connect(g).connect(sfxBus); s.start(t0, Math.random() * 2); s.stop(t0 + 0.3);
+}
+const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* 無い端末 */ } };
+function sfx(kind) {
+  if (!sound) return;
+  if (kind === 'tap') return tok(520 + Math.random() * 60, 0.07);
+  if (kind === 'nav') return tok(680, 0.08, 0.7);
+  if (kind === 'open') { swish(true); return bell(784, 0.03, 0.05, 0.35); }
+  if (kind === 'close') return swish(false, 0.035);
+  if (kind === 'pick') return bell(880, 0, 0.08, 0.3);
+  if (kind === 'hit') return tok(170, 0.16, 0.5);
+  if (kind === 'xp') { buzz(12); bell(1046, 0, 0.13, 0.6); return bell(1568, 0.07, 0.08, 0.5); }
+  if (kind === 'done') { buzz([12, 40, 18]); [659, 880, 1318].forEach((f, i) => bell(f, i * 0.08, 0.13, 0.8)); return; }
+  if (kind === 'ach') { buzz([10, 30, 10, 30, 24]); [784, 1175, 1568, 2349].forEach((f, i) => bell(f, i * 0.07, 0.11, 0.9)); return; }
+  if (kind === 'level') { buzz([20, 50, 20, 50, 60]); [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => bell(f, i * 0.09, 0.14, 1.1)); [523, 784, 1046, 1568].forEach((f) => bell(f, 0.62, 0.09, 1.8)); return; }
+  bell(660, 0, 0.1, 0.4);
+}
+function note(i) {
+  if (!sound) return;
+  const f = PENTA[Math.min(i, PENTA.length - 1)]; buzz(10);
+  bell(f, 0, 0.13, 0.7); if (i >= 2) bell(f * 1.5, 0.05, 0.06, 0.6);
+}
+
+// BGM：風はいつも。昼は小川と鳥、夜は虫と焚き火
+function bgmStart() {
+  if (bgmOn || !bgm || document.hidden) return; const a = audio(); bgmOn = true; const ph = phaseNow();
+  const loop = (type, freq, q, vol, lfoHz, lfoDepth) => {
+    const s = a.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const f = a.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; const g = a.createGain(); g.gain.value = vol;
+    const l = a.createOscillator(); l.frequency.value = lfoHz; const lg = a.createGain(); lg.gain.value = lfoDepth; l.connect(lg).connect(f.frequency);
+    const l2 = a.createOscillator(); l2.frequency.value = lfoHz * 0.63; const lg2 = a.createGain(); lg2.gain.value = vol * 0.5; l2.connect(lg2).connect(g.gain);
+    s.connect(f).connect(g).connect(bgmBus); s.start(0, Math.random() * 2); l.start(); l2.start(); bgmNodes.push(s, l, l2);
+  };
+  loop('lowpass', 420, 0.4, 0.5, 0.07, 220);
+  loop('bandpass', 900, 0.5, 0.1, 0.11, 300);
+  if (ph === 'day' || ph === 'dawn') { loop('bandpass', 2400, 0.7, 0.045, 0.9, 700); loop('highpass', 5200, 0.3, 0.012, 1.7, 900); }
+  const every = (min, max, fn) => { const go = () => { if (!bgmOn) return; fn(); bgmTimers.push(setTimeout(go, (min + Math.random() * (max - min)) * 1000)); }; bgmTimers.push(setTimeout(go, Math.random() * max * 600)); };
+  const chirp = (f0, f1, at, len, vol) => { const t0 = a.currentTime + at; const o = a.createOscillator(); const g = a.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + len);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + len * 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t0 + len); const p = a.createStereoPanner ? a.createStereoPanner() : null;
+    if (p) { p.pan.value = chirp.pan; o.connect(g).connect(p).connect(bgmBus); } else o.connect(g).connect(bgmBus); o.start(t0); o.stop(t0 + len + 0.02); };
+  const bird = () => { chirp.pan = Math.random() * 1.6 - 0.8; const base = 2200 + Math.random() * 1800; const n = 2 + Math.floor(Math.random() * 5); const kind = Math.random();
+    for (let i = 0; i < n; i += 1) { const up = kind < 0.5 ? 1.25 : 0.8; chirp(base * (1 + (Math.random() - 0.5) * 0.1), base * up, i * (0.09 + (kind > 0.8 ? 0.08 : 0)), 0.07 + Math.random() * 0.05, 0.05 + Math.random() * 0.04); } };
+  const cricket = () => { chirp.pan = Math.random() * 1.6 - 0.8; const f = 3900 + Math.random() * 900; const n = 3 + Math.floor(Math.random() * 3); for (let k = 0; k < n; k += 1) for (let i = 0; i < 3; i += 1) chirp(f, f * 1.01, k * 0.34 + i * 0.045, 0.03, 0.022); };
+  const crackle = () => { const t0 = a.currentTime; const s = a.createBufferSource(); s.buffer = noiseBuf; const f = a.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1800 + Math.random() * 2500; const g = a.createGain();
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.05 + Math.random() * 0.1, t0 + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.03 + Math.random() * 0.05); s.connect(f).connect(g).connect(bgmBus); s.start(t0, Math.random() * 2.5); s.stop(t0 + 0.12); };
+  const owl = () => { chirp.pan = Math.random() - 0.5; chirp(340, 300, 0, 0.35, 0.05); chirp(330, 290, 0.5, 0.5, 0.05); };
+  if (ph === 'day') every(2, 7, bird);
+  if (ph === 'dawn') every(1, 4, bird);
+  if (ph === 'dusk') { every(5, 12, bird); every(2, 5, cricket); }
+  if (ph === 'night') { every(1.2, 3.5, cricket); every(0.15, 0.9, crackle); every(25, 60, owl); }
+  bgmBus.gain.cancelScheduledValues(a.currentTime); bgmBus.gain.setValueAtTime(bgmBus.gain.value, a.currentTime); bgmBus.gain.linearRampToValueAtTime(0.5, a.currentTime + 3);
+}
+function bgmStop() {
+  if (!bgmOn) return; bgmOn = false; bgmTimers.forEach(clearTimeout); bgmTimers = [];
+  const a = actx; const ns = bgmNodes; bgmNodes = []; bgmBus.gain.cancelScheduledValues(a.currentTime); bgmBus.gain.setValueAtTime(bgmBus.gain.value, a.currentTime); bgmBus.gain.linearRampToValueAtTime(0, a.currentTime + 0.6);
+  setTimeout(() => ns.forEach((n) => { try { n.stop(); } catch { /* 済み */ } }), 700);
+}
+function renderBgmBtn() { const b = $('#bgmBtn'); if (b) { b.classList.toggle('off', !bgm); b.setAttribute('aria-label', bgm ? '自然の音を止める' : '自然の音を流す'); } }
+// ブラウザの決まりで、音は最初に画面を触ったあとから鳴る
+document.addEventListener('pointerdown', () => { if (bgm) bgmStart(); }, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden) bgmStop(); });
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button, [data-go], [data-act], [data-send], [data-pick], [data-cat], summary, .quest'); if (!t) return;
+  if (t.closest('#bgmBtn')) { bgm = !bgm; localStorage.setItem('lq-bgm', bgm ? 'on' : 'off'); if (bgm) bgmStart(); else bgmStop(); renderBgmBtn(); toast(bgm ? '自然の音を流します' : '自然の音を止めました', '音'); return; }
+  if (!sound) return;
+  const ds = t.dataset;
+  if (ds.send || ds.act === 'rp-submit' || t.id === 'submitBtn') return;
+  if (t.classList.contains('nav-fab') || ds.act === 'sheet' || ds.cat || t.classList.contains('quest') || ds.act === 'menu' || ds.act === 'search') sfx('open');
+  else if (ds.go || ds.dsub) sfx('nav');
+  else if (ds.pick || t.classList.contains('chip') || t.classList.contains('vchip')) sfx('pick');
+  else if (ds.act === 'close' || ds.act === 'help-close' || ds.act === 'sheet-close') sfx('close');
+  else sfx('tap');
+}, true);
+renderBgmBtn();

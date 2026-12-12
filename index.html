@@ -44,6 +44,7 @@
   </nav>
   <div class="top-right">
     <span class="net" id="netState" hidden></span>
+    <button class="icon-btn" id="bgmBtn" aria-label="自然の音"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l4 4V6L7 10z"/><path class="wv" d="M15 9.5a3.5 3.5 0 010 5M17.5 7a7 7 0 010 10"/><path class="mt" d="M15 9.5l5 5M20 9.5l-5 5"/></svg></button>
     <button class="icon-btn only-m" data-act="search" aria-label="さがす"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4"/></svg></button>
     <button class="icon-btn only-m" data-act="menu" aria-label="メニュー"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </div>
@@ -52,14 +53,15 @@
 <main id="app">
   <!-- 今日 -->
   <section class="page" data-page="today">
-    <div class="grid2">
-      <div class="col">
-        <article class="hero" id="hero"></article>
-        <article class="card next" id="nextAction"></article>
-        <article class="card" id="questPanel"></article>
+    <div class="focus">
+      <article class="hero" id="hero"></article>
+      <article class="card now" id="nextAction"></article>
+      <article class="card" id="questPanel"></article>
+    </div>
+    <details class="more" id="moreBox">
+      <summary><span>今日のくわしく</span><i>やること・食事・記録・写真</i></summary>
+      <div class="more-body">
         <article class="card" id="entriesPanel"></article>
-      </div>
-      <div class="col">
         <article class="card" id="mainCard"></article>
         <article class="card" id="taskPanel"></article>
         <article class="card" id="coachCard"></article>
@@ -67,7 +69,7 @@
         <article class="card" id="photoCard"></article>
         <article class="card" id="memoCard"></article>
       </div>
-    </div>
+    </details>
   </section>
 
   <!-- 内省 -->
