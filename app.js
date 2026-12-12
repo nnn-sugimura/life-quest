@@ -156,7 +156,7 @@ let page = 'today';
 let prevPage = 'today';
 let dailySub = 'input';
 const MAIN_PAGES = ['today', 'reflect', 'me', 'quest', 'journal'];
-const PAGE_NAME = { journal: '物語', today: '今日', reflect: '内省', me: '自分', quest: '冒険', tasks: 'やること', recipes: 'レシピ帳', body: '体のデータ' };
+const PAGE_NAME = { journal: '物語', today: '今日', reflect: '内省', me: '自分', quest: '冒険', tasks: 'やること', recipes: 'レシピ帳', body: '体のデータ', money: 'お金' };
 const DAILY_SUB = { input: '今夜の内省', calendar: 'カレンダー', week: '週', growth: '月', past: 'これまで' };
 
 let keepInputs = false;
@@ -173,6 +173,7 @@ function render() {
   if (page === 'tasks') renderTasks();
   if (page === 'recipes') renderRecipes();
   if (page === 'body') renderBody();
+  if (page === 'money') renderMoney();
   if (!$('#logForm').classList.contains('open')) renderSheet();
   for (const [id, v, focus] of snap) { const el = document.getElementById(id); if (el && el.value !== v) el.value = v; if (el && focus && document.activeElement !== el) el.focus(); }
   hydratePhotos();
@@ -1502,6 +1503,7 @@ function openMenu() {
     ${row('data-go="tasks"', 'main', '#8aa8ff', 'やること', open ? `${open}件` : 'タスクと明日の一手')}
     ${row('data-go="recipes"', 'cook', '#2fa8a0', 'レシピ帳', `${(state.recipes || []).length}品・1タップで自炊を記録`)}
     ${row('data-go="body"', 'move', '#e2557a', '体のデータ', '心拍・睡眠・HRV')}
+    ${row('data-go="money"', 'money', '#d9a441', 'お金', '今月の収支と費目')}
     ${row('data-act="howto"', 'main', '#f2c66a', '遊び方', '3行で分かります')}
     ${row('data-act="help"', 'read', '#9b7be8', '使い方・設定', '書き方の見本・効果音・鍵')}</div>`;
 }
@@ -1622,6 +1624,7 @@ function switchTab(name) {
   if (MAIN_PAGES.includes(page)) prevPage = page;
   page = name;
   if (name === 'body') loadBody();
+  if (name === 'money') loadMoney();
   document.querySelectorAll('.page').forEach((s) => { s.hidden = s.dataset.page !== name; });
   if (state) render();
   window.scrollTo({ top: 0 });
@@ -1656,6 +1659,10 @@ document.addEventListener('click', async (ev) => {
     if (act === 'q-screen') { const n = val('#qScreen'); if (!n) return $('#qScreen').focus(); return submitLog(`スクリーンタイム ${n}時間`); }
     if (act === 'q-feel') { const bed = val('#qBed'); const wake = val('#qWake'); if (bed && wake) { LS('bed', bed); LS('wake', wake); return submitLog(`寝た ${bed.replace(/^0/, '')} 起きた ${wake.replace(/^0/, '')} エネルギー${ds.n}`); } return submitLog(`エネルギー${ds.n}`); }
     if (act === 'q-meal') { LS('meal-tmp', ds.meal); const keep = val('#qFood'); renderSheet(); $('#qFood').value = keep; return; }
+    if (act === 'm-shot') return moneyShotInput().click();
+    if (ds.mmonth) { moneyMonth = ds.mmonth; moneyOpen = ''; return renderMoney(); }
+    if (ds.mcat !== undefined) { moneyOpen = moneyOpen === ds.mcat ? '' : ds.mcat; return renderMoney(); }
+    if (ds.mfix) { const k = ds.mfix; const c = ds.c; moneyData.fix = { ...(moneyData.fix || {}), [k]: c }; renderMoney(); sfx('done'); await backend.moneyFix(k, c); return; }
     if (act === 'mic') return micStart();
     if (act === 'mic-stop') return micStop(true);
     if (act === 'mic-cancel') return micStop(false);
@@ -1876,6 +1883,63 @@ async function micCommit(text) {
   } catch (e) { toast(e.message, '！'); }
 }
 { const b = document.createElement('button'); b.type = 'button'; b.className = 'nav-mic'; b.dataset.act = 'mic'; b.setAttribute('aria-label', '話して記録する'); b.innerHTML = MIC; document.body.append(b); }
+
+// ── お金（家計簿）：今月の収支・費目ごとの内訳・仕分け待ちだけを見せる ──
+var moneyData = null; var moneyMonth = ''; var moneyOpen = ''; var moneyLoading = false;
+const MONEY_CATS = ['食費', '日用品', '交通費', '交際費', '娯楽費', '教養', '美容費', '医療費', '被服費', 'サブスクリプション', 'その他'];
+const yen = (n) => `${n < 0 ? '−' : ''}${Math.abs(Math.round(n)).toLocaleString()}`;
+async function loadMoney(force) {
+  if (!backend?.moneyLedger || moneyLoading) return; moneyLoading = true; renderMoney();
+  try { moneyData = await backend.moneyLedger(force); } catch { /* 通信できないときは前の表示のまま */ }
+  moneyLoading = false; renderMoney();
+}
+function renderMoney() {
+  const el = $('#moneyView'); if (!el) return;
+  if (!moneyData?.rows?.length) { el.innerHTML = `<div class="money"><div class="empty">${moneyLoading ? '読み込んでいます' : 'まだ明細がありません'}</div></div>`; return; }
+  const fix = moneyData.fix || {};
+  const rows = moneyData.rows.map((r, i) => { const key = `${r[0]}|${r[6]}|${r[5]}`; const fixed = fix[key]; return { key, d: r[0], acct: r[1], item: r[2], cat: fixed || r[3], sub: r[4], y: r[5], shop: r[6] || r[4] || r[3], plan: !!r[8], wait: !fixed && (r[4] === '未分類' || /要確認/.test(r[7] || '')) }; });
+  const months = [...new Set(rows.map((r) => r.d.slice(0, 7)))].sort();
+  const nowM = state.today.slice(0, 7);
+  if (!moneyMonth || !months.includes(moneyMonth)) moneyMonth = months.includes(nowM) ? nowM : months.filter((m) => m <= nowM).pop() || months[months.length - 1];
+  const mi = months.indexOf(moneyMonth); const cur = rows.filter((r) => r.d.startsWith(moneyMonth));
+  const sum = (f) => cur.filter(f).reduce((a, r) => a + r.y, 0);
+  const inc = sum((r) => r.item === '収入'); const fixedC = sum((r) => r.item === '固定費'); const vari = sum((r) => r.item === '変動費' || r.item === '特別費'); const net = inc - fixedC - vari;
+  const hasPlan = cur.some((r) => r.plan);
+  const byCat = new Map(); for (const r of cur) if (r.item !== '収入') byCat.set(r.cat, (byCat.get(r.cat) || 0) + r.y);
+  const cats = [...byCat].sort((a, b) => b[1] - a[1]); const max = Math.max(1, ...cats.map((c) => c[1]));
+  const waits = rows.filter((r) => r.wait);
+  const w = waits[0];
+  el.innerHTML = `<div class="money">
+    <div class="m-nav"><button ${mi > 0 ? `data-mmonth="${months[mi - 1]}"` : 'disabled'} aria-label="前の月">‹</button><b>${Number(moneyMonth.slice(0, 4))}年 ${Number(moneyMonth.slice(5))}月</b><button ${mi < months.length - 1 ? `data-mmonth="${months[mi + 1]}"` : 'disabled'} aria-label="次の月">›</button></div>
+    <button class="btn gold j-write" data-act="m-shot">${moneyBusy ? `送っています ${moneyBusy}` : '取引履歴のスクショを入れる'}</button>
+    ${moneyData.inbox ? `<p class="j-note">読み取り中 ${moneyData.inbox}枚（1〜3分）</p>` : ''}
+    <div class="m-net ${net < 0 ? 'neg' : ''}"><span>収支${hasPlan ? '（予定をふくむ）' : ''}</span><b>${yen(net)}</b><i>円</i></div>
+    <div class="m-three"><span><i>収入</i><b>${yen(inc)}</b></span><span><i>固定費</i><b>${yen(fixedC)}</b></span><span><i>変動費</i><b>${yen(vari)}</b></span></div>
+    ${w ? `<div class="m-wait"><div class="m-wait-h">仕分け待ち ${waits.length}件</div><b>${esc(w.shop)}</b><span>${Number(w.d.slice(5, 7))}月${Number(w.d.slice(8))}日・${yen(w.y)}円</span><div class="chiprow">${MONEY_CATS.map((c) => `<button type="button" class="chip big" data-mfix="${esc(w.key)}" data-c="${c}">${c}</button>`).join('')}</div></div>` : ''}
+    <div class="m-cats">${cats.map(([c, v]) => `<button class="m-cat ${moneyOpen === c ? 'on' : ''}" data-mcat="${esc(c)}"><span><b>${esc(c)}</b><em>${yen(v)}</em></span><i style="width:${Math.max(2, Math.round(v / max * 100))}%"></i></button>${moneyOpen === c ? `<div class="m-rows">${cur.filter((r) => r.item !== '収入' && r.cat === c).sort((a, b) => b.y - a.y).map((r) => `<div><span>${Number(r.d.slice(8))}日</span><b>${esc(r.shop)}${r.plan ? '（予定）' : ''}</b><em>${yen(r.y)}</em></div>`).join('')}</div>` : ''}`).join('')}</div>
+    <p class="j-note">${esc(moneyData.updated || '')} 時点</p></div>`;
+}
+
+var moneyBusy = ''; var moneyPoll = null;
+function moneyShotInput() {
+  let i = $('#moneyShot'); if (i) return i;
+  i = document.createElement('input'); i.type = 'file'; i.id = 'moneyShot'; i.accept = 'image/*'; i.multiple = true; i.hidden = true; document.body.append(i);
+  i.addEventListener('change', async () => {
+    const fs = [...i.files].slice(0, 20); i.value = ''; if (!fs.length) return;
+    try {
+      for (let k = 0; k < fs.length; k += 1) {
+        moneyBusy = `${k + 1} / ${fs.length}`; renderMoney();
+        const bmp = await createImageBitmap(fs[k]); const sc = Math.min(1, 2200 / Math.max(bmp.width, bmp.height));
+        const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc); cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+        await backend.moneyUpload(cv.toDataURL('image/jpeg', 0.88), k);
+      }
+      toast(`${fs.length}枚を送りました`, '金'); sfx('done');
+    } catch (e) { toast(e.message, '！'); }
+    moneyBusy = ''; await loadMoney(true);
+    clearInterval(moneyPoll); let n = 0; moneyPoll = setInterval(async () => { n += 1; await loadMoney(true); if (!moneyData?.inbox || n > 12) clearInterval(moneyPoll); }, 30000);
+  });
+  return i;
+}
 
 // ── 音：自然音のBGMと、押したときの音。音源ファイルは使わず、その場で鳴らす ──
 var bgm = localStorage.getItem('lq-bgm') !== 'off';

@@ -363,6 +363,41 @@ export async function healthSummary(force = false) {
   return Object.keys(out).length ? out : null;
 }
 
+// ── お金（家計簿）──
+// money/ledger.json は Mac の import/money-export.py が書く明細。money/fix.json は画面で直した費目（明細の書き直しで消えないよう別に持つ）
+let moneyCache = { at: 0, data: null, fixSha: null };
+export async function moneyLedger(force = false) {
+  if (settings.demo) { const r = await fetch(new URL('money-demo.json', import.meta.url)).catch(() => null); const d = r?.ok ? await r.json() : null; if (d) d.fix = JSON.parse(localStorage.getItem('lq-money-fix') || '{}'); return d; }
+  if (!settings.token) return null;
+  if (!force && moneyCache.data && Date.now() - moneyCache.at < 300000) return moneyCache.data;
+  const r = await gh('contents/money/ledger.json', { headers: { Accept: 'application/vnd.github.raw' } }).catch(() => null);
+  if (!r?.ok) return moneyCache.data;
+  const data = await r.json(); data.fix = {}; data.inbox = 0;
+  const ad = await gh('contents/money/added.json', { headers: { Accept: 'application/vnd.github.raw' } }).catch(() => null);
+  if (ad?.ok) { const j = await ad.json(); data.rows = [...data.rows, ...(j.rows || [])].sort((x, y) => x[0].localeCompare(y[0])); }
+  const ib = await gh('contents/money/inbox').catch(() => null);
+  if (ib?.ok) { const l = await ib.json(); data.inbox = Array.isArray(l) ? l.filter((x) => /\.(jpe?g|png)$/i.test(x.name)).length : 0; }
+  const f = await gh('contents/money/fix.json').catch(() => null);
+  if (f?.ok) { const j = await f.json(); moneyCache.fixSha = j.sha; data.fix = JSON.parse(dec(j.content)); }
+  moneyCache = { ...moneyCache, at: Date.now(), data };
+  return data;
+}
+// 取引履歴のスクリーンショットを money/inbox/ に置く。置くと GitHub Actions のお金の係が読み取る
+export async function moneyUpload(dataUrl, i = 0) {
+  if (settings.demo) return;
+  const m = String(dataUrl).match(/^data:image\/jpeg;base64,(.+)$/); if (!m) throw new Error('画像を読み込めませんでした');
+  const r = await gh(`contents/money/inbox/${Date.now()}-${i}.jpg`, { method: 'PUT', body: JSON.stringify({ message: 'お金: スクリーンショット', content: m[1] }), headers: { 'Content-Type': 'application/json' } });
+  if (!r.ok) throw new Error(`送れませんでした（${r.status}）`);
+  moneyCache.at = 0;
+}
+export async function moneyFix(key, himoku) {
+  if (settings.demo) { const f = JSON.parse(localStorage.getItem('lq-money-fix') || '{}'); f[key] = himoku; localStorage.setItem('lq-money-fix', JSON.stringify(f)); return; }
+  const fix = { ...(moneyCache.data?.fix || {}), [key]: himoku };
+  const r = await putFile('money/fix.json', fix, moneyCache.fixSha, '費目を直す');
+  if (r.conflict) { moneyCache.at = 0; await moneyLedger(true); return moneyFix(key, himoku); }
+  moneyCache.fixSha = r.sha; if (moneyCache.data) moneyCache.data.fix = fix;
+}
+
 // ── 画面からの呼び出し（Macのサーバーと同じ形で返す）──
 export async function handle(path, method = 'GET', body = {}) {
   const u = new URL(path, 'https://x');
