@@ -1764,7 +1764,7 @@ document.addEventListener('click', async (ev) => {
     if (act === 'howto') { closeOverlay(); return howto(true); }
     if (act === 'me-more') { meOpen = !meOpen; return renderMe(); }
     if (act === 'skip') { skipped.add(ds.skip); return renderNext(); }
-    if (act === 'bgm') { bgm = !bgm; localStorage.setItem('lq-bgm', bgm ? 'on' : 'off'); if (bgm) bgmStart(); else bgmStop(); renderBgmBtn(); return openHelp(); }
+    if (act === 'bgm') { bgm = !bgm; localStorage.setItem('lq-bgm2', bgm ? 'on' : 'off'); if (bgm) bgmStart(); else bgmStop(); renderBgmBtn(); return openHelp(); }
     if (act === 'chest') return openChest();
     if (act === 'chest-open') return openChestNow();
     if (act === 'chest-close') return closeChest();
@@ -1862,7 +1862,10 @@ var fitAt = 0;
 const EX_NAME = { RUNNING: 'ランニング', TREADMILL: 'ランニング', WALKING: 'ウォーキング', HIKING: 'ウォーキング', BIKING: 'バイク', CYCLING: 'バイク', SPINNING: 'バイク', SWIMMING: '水泳', YOGA: 'ヨガ', HIIT: 'HIIT', INTERVAL_WORKOUT: 'HIIT', STRETCHING: 'ストレッチ' };
 async function syncFit(force) {
   if (!state) return setTimeout(syncFit, 2000);
-  if (!backend?.fitToday || viewDate !== state.today || (!force && Date.now() - fitAt < 300000)) return; fitAt = Date.now();
+  if (fitBusy || !backend?.fitToday || viewDate !== state.today || (!force && Date.now() - fitAt < 300000)) return; fitAt = Date.now(); fitBusy = true; try { await syncFitRun(); } finally { fitBusy = false; }
+}
+var fitBusy = false;
+async function syncFitRun() {
   let t; try { t = await backend.fitToday(); } catch { return; }
   if (!t || viewDate !== state.today) return;
   const lines = []; const raws = (state.day.entries || []).map((e) => e.raw || '').join('\n');
@@ -1989,7 +1992,7 @@ function dashHtml() {
 }
 
 // ── 音：自然音のBGMと、押したときの音。音源ファイルは使わず、その場で鳴らす ──
-var bgm = localStorage.getItem('lq-bgm') !== 'off';
+var bgm = localStorage.getItem('lq-bgm2') === 'on';
 var sndOut = null, sfxBus = null, bgmBus = null, bgmNodes = [], bgmTimers = [], bgmOn = false, noiseBuf = null;
 function audio() {
   actx = actx || new (window.AudioContext || window.webkitAudioContext)();
@@ -2074,7 +2077,7 @@ function bgmStart() {
   if (ph === 'day') every(2, 7, bird);
   if (ph === 'dawn') every(1, 4, bird);
   if (ph === 'dusk') { every(5, 12, bird); every(2, 5, cricket); }
-  if (ph === 'night') { every(1.2, 3.5, cricket); every(0.15, 0.9, crackle); every(25, 60, owl); }
+  if (ph === 'night') { every(1.2, 3.5, cricket); every(0.8, 3, crackle); every(25, 60, owl); }
   bgmBus.gain.cancelScheduledValues(a.currentTime); bgmBus.gain.setValueAtTime(bgmBus.gain.value, a.currentTime); bgmBus.gain.linearRampToValueAtTime(0.5, a.currentTime + 3);
 }
 function bgmStop() {
@@ -2101,7 +2104,7 @@ setInterval(() => { if (bgm && !document.hidden && actx && actx.state === 'runni
 wake();
 document.addEventListener('click', (e) => {
   const t = e.target.closest('button, [data-go], [data-act], [data-send], [data-pick], [data-cat], summary, .quest'); if (!t) return;
-  if (t.closest('#bgmBtn')) { bgm = !bgm; localStorage.setItem('lq-bgm', bgm ? 'on' : 'off'); if (bgm) bgmStart(); else bgmStop(); renderBgmBtn(); toast(bgm ? '自然の音を流します' : '自然の音を止めました', '音'); return; }
+  if (t.closest('#bgmBtn')) { bgm = !bgm; localStorage.setItem('lq-bgm2', bgm ? 'on' : 'off'); if (bgm) bgmStart(); else bgmStop(); renderBgmBtn(); toast(bgm ? '自然の音を流します' : '自然の音を止めました', '音'); return; }
   if (!sound) return;
   const ds = t.dataset;
   if (ds.send || ds.act === 'rp-submit' || t.id === 'submitBtn') return;

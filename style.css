@@ -903,3 +903,11 @@ button.pg-words { border: 0; background: none; color: inherit; text-align: left;
 .m-row { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; font-size: 13.5px; padding: 9px 8px; border: 0; border-bottom: 1px solid rgba(255, 255, 255, .05); background: none; color: var(--ink); text-align: left; width: 100%; }
 .m-row span { color: var(--ink-3); } .m-row b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .m-row em { font-style: normal; font-family: var(--round); }
 .m-recat { padding: 8px 4px 12px; }
+
+/* PC が固まる対策（2026-12-12）：画面全体を描き直し続ける要因をなくす */
+html, body { background: #0a1210 !important; background-attachment: scroll !important; }
+.scenery, .scenery * { animation: none !important; }
+.chest.idle, .streak-box .flame-ic { animation: none !important; }
+.card, .page-card, .nav, .top, .sheet { box-shadow: none !important; }
+.scene { contain: paint; }
+.page[hidden] { display: none !important; }
