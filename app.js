@@ -215,6 +215,15 @@ let sceneN = 0;
 // 今日のページ：写真・話したことば・Edge から入ったデータを1枚にまとめる。人生の物語の1ページ
 const MIC = '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11a6.500 6.500 0 0013 0M12 17.500V21"/></svg>';
 function dayNo(date) { const f = (state.timeline || [])[0]?.date || state.today; return Math.max(1, Math.round((Date.parse(date) - Date.parse(f)) / 86400000) + 1); }
+// コーチのことば：その日のコーチがあれば4行、なければ前の日の「明日の一手」を今日の一手として出す
+const coachLines = (text) => String(text || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const i = l.search(/[:：]/); return i > 0 && i < 8 ? [l.slice(0, i), l.slice(i + 1).trim()] : ['', l]; });
+function pageCoach() {
+  const own = state.day.review?.coach;
+  if (own) return `<div class="pg-coach"><em>コーチ</em>${coachLines(own).map(([k, t]) => `<p>${k ? `<b>${esc(k)}</b>` : ''}${esc(t)}</p>`).join('')}</div>`;
+  const t = new Date(`${viewDate}T12:00:00+09:00`); t.setDate(t.getDate() - 1);
+  const prev = (state.timeline || []).find((x) => x.date === dkey(t))?.coach; const one = coachLines(prev).find(([k]) => /一手/.test(k));
+  return one ? `<div class="pg-coach"><em>コーチ</em><p><b>今日の一手</b>${esc(one[1])}</p></div>` : '';
+}
 function renderPage() {
   let el = $('#pageCard'); if (!el) { el = document.createElement('div'); el.id = 'pageCard'; el.className = 'page-card'; $('#hero').after(el); }
   const d = state.day; const m = d.metrics || {}; const ps = d.photos || [];
@@ -224,7 +233,7 @@ function renderPage() {
     ${ps.length ? `<div class="pg-photos" data-n="${Math.min(ps.length, 3)}">${ps.slice(0, 3).map((p) => `<img data-src="${photoUrl(viewDate, p.id)}" alt="" data-view="${p.id}">`).join('')}<button data-act="photo" aria-label="写真を足す">＋</button></div>` : `<button class="pg-empty" data-act="photo">${CAM}<span>今日の1枚</span></button>`}
     ${words ? `<p class="pg-words">${esc(words.length > 140 ? `…${words.slice(-140)}` : words)}</p>` : ''}
     <button class="pg-mic" data-act="mic">${MIC}<span>${words ? '話して書き足す' : '話して刻む'}</span></button>
-    ${auto.length ? `<div class="pg-auto">${auto.map((a) => `<span>${esc(a)}</span>`).join('')}</div>` : ''}`;
+    ${auto.length ? `<div class="pg-auto">${auto.map((a) => `<span>${esc(a)}</span>`).join('')}</div>` : ''}${pageCoach()}`;
 }
 // 連続記録：1日に1つでもミッションをやれば続く。7日続くごとに休み札が1枚たまり（2枚まで）、休んだ日に自動で使う
 const dkey = (d) => d.toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });
@@ -1380,9 +1389,22 @@ function renderJournal() {
   const shots = tl.reduce((a, x) => a + (x.photos?.length || (x.photo ? 1 : 0)), 0); const first = (state.timeline || [])[0]?.date || state.today;
   const chap = (d) => (Number(d.slice(0, 4)) - Number(first.slice(0, 4))) * 12 + Number(d.slice(5, 7)) - Number(first.slice(5, 7)) + 1;
   const top = `<div class="j-top"><b>${dayNo(state.today)}</b><span>ページ</span><i>写真 ${shots}枚</i></div>`;
-  const tabs = `<div class="seg j-tabs"><button class="${jView === 'diary' ? 'on' : ''}" data-jview="diary">日記</button><button class="${jView === 'album' ? 'on' : ''}" data-jview="album">アルバム</button></div>`;
+  const tabs = `<div class="seg j-tabs"><button class="${jView === 'diary' ? 'on' : ''}" data-jview="diary">日記</button><button class="${jView === 'album' ? 'on' : ''}" data-jview="album">アルバム</button><button class="${jView === 'report' ? 'on' : ''}" data-jview="report">レポート</button><button class="${jView === 'coach' ? 'on' : ''}" data-jview="coach">コーチ</button></div>`;
   let body = '';
-  if (jView === 'diary') {
+  if (jView === 'coach') {
+    const chat = (state.chat || []).slice().reverse();
+    body = `<div class="ask"><textarea id="askText" class="in" rows="2" placeholder="例：最近よく眠れているのは、何をした日？"></textarea><div class="ask-b"><button type="button" class="btn" data-act="ask-mic">${MIC}</button><button type="button" class="btn gold" data-act="ask-send">コーチに聞く</button></div></div>
+      ${chat.map((c) => `<article class="qa"><p class="qa-q">${esc(c.q)}</p>${c.a ? `<p class="qa-a">${esc(c.a)}</p>` : '<p class="qa-a wait">考えています（1〜2分）</p>'}</article>`).join('')}`;
+  } else if (jView === 'report') {
+    const reps = Object.values(state.reports || {}).sort((a, b) => b.from.localeCompare(a.from));
+    const md = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`;
+    body = dashHtml() + (reps.length ? reps.map((r) => `<article class="rep"><div class="rep-h"><i>${md(r.from)} 〜 ${md(r.to)}</i><h3>${esc(r.title)}</h3></div>
+      <div class="rep-stats"><span><b>${r.stats?.days ?? 0}</b>日</span><span><b>${r.stats?.quests ?? 0}</b>クエスト</span><span><b>${(r.stats?.steps ?? 0).toLocaleString()}</b>歩</span><span><b>${r.stats?.photos ?? 0}</b>枚</span></div>
+      <p class="rep-story">${esc(r.story)}</p>
+      ${(r.good || []).map((g) => `<p class="rep-l"><b>できた</b>${esc(g)}</p>`).join('')}
+      ${r.pattern ? `<p class="rep-l"><b>傾向</b>${esc(r.pattern)}</p>` : ''}${r.money ? `<p class="rep-l"><b>お金</b>${esc(r.money)}</p>` : ''}
+      ${r.next ? `<p class="rep-l next"><b>来週の一手</b>${esc(r.next)}</p>` : ''}${r.question ? `<p class="rep-q">${esc(r.question)}</p>` : ''}</article>`).join('') : '<div class="empty">週が終わると、ここにレポートが届きます</div>');
+  } else if (jView === 'diary') {
     const rows = tl.filter((x) => x.diary || x.hito || x.photo);
     const wrote = !!state.day.review?.submittedAt && viewDate === state.today;
     body = `<button class="btn gold j-write" data-act="mic">話して刻む</button>
@@ -1663,6 +1685,8 @@ document.addEventListener('click', async (ev) => {
     if (ds.mmonth) { moneyMonth = ds.mmonth; moneyOpen = ''; return renderMoney(); }
     if (ds.mcat !== undefined) { moneyOpen = moneyOpen === ds.mcat ? '' : ds.mcat; return renderMoney(); }
     if (ds.mfix) { const k = ds.mfix; const c = ds.c; moneyData.fix = { ...(moneyData.fix || {}), [k]: c }; renderMoney(); sfx('done'); await backend.moneyFix(k, c); return; }
+    if (act === 'ask-send') { const q = val('#askText'); if (!q) return $('#askText').focus(); const r = await api('/api/ask', { method: 'POST', body: { text: q, date: viewDate } }); toast('コーチに送りました', '問'); apply(r, false); askPoll(); return; }
+    if (act === 'ask-mic') { micTarget = '#askText'; return micStart(); }
     if (act === 'mic') return micStart();
     if (act === 'mic-stop') return micStop(true);
     if (act === 'mic-cancel') return micStop(false);
@@ -1868,9 +1892,10 @@ function micStart() {
   try { r.start(); } catch { rec = null; $('#micBar').classList.add('nosr'); ta.focus(); }
 }
 function micStop(send) {
-  const text = ($('#micTa')?.value || '').trim(); const r = rec; rec = null;
+  const text = ($('#micTa')?.value || '').trim(); const r = rec; rec = null; const target = micTarget; micTarget = '';
   try { r?.abort(); } catch { /* もう止まっている */ }
   micUi(false);
+  if (send && text && target && $(target)) { $(target).value = text; return; }
   if (send && text) micCommit(text);
 }
 async function micCommit(text) {
@@ -1939,6 +1964,20 @@ function moneyShotInput() {
     clearInterval(moneyPoll); let n = 0; moneyPoll = setInterval(async () => { n += 1; await loadMoney(true); if (!moneyData?.inbox || n > 12) clearInterval(moneyPoll); }, 30000);
   });
   return i;
+}
+
+var micTarget = ''; var askTimer = null;
+// 答えが届くまで、30秒ごとに取り直す
+function askPoll() { clearInterval(askTimer); let n = 0; askTimer = setInterval(() => { n += 1; if (n > 12 || !(state.chat || []).some((c) => !c.a)) return clearInterval(askTimer); load(viewDate, false); }, 30000); }
+// ダッシュボード：直近4週の、1日ごとのクエスト数と平均
+function dashHtml() {
+  const by = new Map((state.timeline || []).map((x) => [x.date, x])); const days = [];
+  const t = new Date(`${state.today}T12:00:00+09:00`); t.setDate(t.getDate() - 27);
+  for (let i = 0; i < 28; i += 1, t.setDate(t.getDate() + 1)) days.push(by.get(dkey(t)) || { date: dkey(t), doneCount: 0 });
+  const half = (a) => { const v = a.filter((x) => x != null && x > 0); return v.length ? v.reduce((p, c) => p + c, 0) / v.length : null; };
+  const cmp = (f, fmt) => { const now = half(days.slice(14).map(f)); const old = half(days.slice(0, 14).map(f)); if (now == null) return '<b>—</b>'; const d = old ? now - old : 0; return `<b>${fmt(now)}</b>${old && Math.abs(d) / old >= 0.03 ? `<em class="${d > 0 ? 'up' : 'dn'}">${d > 0 ? '↑' : '↓'}</em>` : ''}`; };
+  return `<div class="dash"><div class="dash-h">この4週間</div><div class="dash-bars">${days.map((x) => `<i class="${x.perfect ? 'pf' : ''}" style="height:${Math.max(4, (x.doneCount || 0) / 8 * 100)}%" title="${x.date}"></i>`).join('')}</div>
+    <div class="dash-nums"><span><i>クエスト</i>${cmp((x) => x.doneCount, (v) => v.toFixed(1))}</span><span><i>歩数</i>${cmp((x) => x.steps, (v) => Math.round(v).toLocaleString())}</span><span><i>睡眠</i>${cmp((x) => x.sleep, (v) => v.toFixed(1))}</span><span><i>気分</i>${cmp((x) => x.mood, (v) => v.toFixed(1))}</span></div></div>`;
 }
 
 // ── 音：自然音のBGMと、押したときの音。音源ファイルは使わず、その場で鳴らす ──
