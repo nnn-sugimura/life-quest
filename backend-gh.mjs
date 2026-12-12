@@ -301,6 +301,19 @@ export async function photoObjectUrl(date, id) {
   return url;
 }
 
+// ── 体のデータ（Fitbit Edge → health/summary.json。GitHub Actions が1日4回書く）──
+let healthCache = { at: 0, data: null };
+export async function healthSummary(force = false) {
+  // お試しモードでは、手元に置いた見本（health-demo.json）があればそれを使う（公開側には置かない）
+  if (settings.demo) { const r = await fetch(new URL('health-demo.json', import.meta.url)).catch(() => null); return r?.ok ? r.json() : null; }
+  if (!settings.token) return null;
+  if (!force && healthCache.data && Date.now() - healthCache.at < 120000) return healthCache.data;
+  const r = await gh('contents/health/summary.json', { headers: { Accept: 'application/vnd.github.raw' } });
+  if (!r.ok) return healthCache.data;
+  healthCache = { at: Date.now(), data: await r.json() };
+  return healthCache.data;
+}
+
 // ── 画面からの呼び出し（Macのサーバーと同じ形で返す）──
 export async function handle(path, method = 'GET', body = {}) {
   const u = new URL(path, 'https://x');

@@ -172,6 +172,7 @@ function render() {
   renderTrophies();
   renderTasks();
   renderRecipes();
+  renderBody();
   renderRemind();
   renderDaily();
   renderSheet();
@@ -179,7 +180,7 @@ function render() {
   hydratePhotos();
 }
 
-const TAB_NAME = { home: 'ホーム', remind: '日次リマインド', tasks: 'タスク', daily: '日報', boss: '冒険', trophy: '実績', album: '思い出', recipes: 'レシピ帳' };
+const TAB_NAME = { home: 'ホーム', remind: '日次リマインド', tasks: 'タスク', daily: '日報', boss: '冒険', trophy: '実績', album: '思い出', recipes: 'レシピ帳', body: '体のデータ' };
 const DAILY_SUB = { input: '入力', calendar: 'カレンダー', week: '振り返り', growth: '成長レポート', past: 'これまでの日報' };
 function renderTop() {
   $('#dateLabel').textContent = viewDate === state.today ? `今日・${fmtDate(viewDate)}` : fmtDate(viewDate);
@@ -1009,6 +1010,7 @@ const QA = [
   ['写真を残す', '今日の一枚', () => $('#photoInput').click()],
   ['AIに提案をもらう', '運動と食事・今の時点から', () => document.querySelector('[data-act="advice"]')?.click()],
   ['レシピを見る・つくった', 'レシピ帳から1タップで記録', () => switchTab('recipes')],
+  ['体のデータを見る', 'Fitbit Edge の心拍・睡眠・HRV', () => switchTab('body')],
 ];
 const QA_IC = '<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
 function openQuick() {
@@ -1054,6 +1056,7 @@ function renderNav() {
   set('#navBoss', state.loginClaimed ? '' : '<span class="badge alert">1</span>');
   set('#navTrophy', `${state.achievements.filter((x) => x.unlockedOn).length}`);
   set('#navAlbum', `${(state.album || []).length}`);
+  set('#navBody', bodyData ? `${Object.keys(bodyData).length}日` : '');
   set('#navRecipes', `${(state.recipes || []).length || ''}`);
   const rb = (id, n) => { const el = $(id); if (!el) return; el.textContent = n || ''; el.classList.toggle('on', !!n); };
   rb('#rbTasks', over || 0); rb('#rbDaily', unsub || 0); rb('#rbBoss', state.loginClaimed ? 0 : 1);
@@ -1309,6 +1312,85 @@ async function celebrate(prev, next) {
 }
 
 // ── 操作 ──
+// ── 体のデータ（Fitbit Edge。GitHub Actions が health/summary.json を1日4回更新）──
+let bodyDay = null;
+let bodyData = null;
+let bodyLoading = false;
+async function loadBody(force = false) {
+  if (!GH || !backend?.healthSummary || bodyLoading) return;
+  bodyLoading = true;
+  try { bodyData = await backend.healthSummary(force); } catch { /* 通信できないときは前の表示のまま */ }
+  bodyLoading = false;
+  if (page === 'body') renderBody();
+}
+const BODY_DAILY = [
+  ['daily-resting-heart-rate', '安静時心拍', 'bpm'],
+  ['daily-heart-rate-variability', 'HRV', 'ms'],
+  ['daily-oxygen-saturation', '血中酸素', '%'],
+  ['daily-respiratory-rate', '呼吸数', '回/分'],
+  ['daily-sleep-temperature-derivations', '皮膚温の変化', '℃'],
+  ['daily-vo2-max', '最大酸素摂取量', ''],
+];
+function numIn(o) {
+  if (o == null) return null;
+  if (typeof o === 'number') return o;
+  if (typeof o === 'string') { const n = Number(o); return Number.isFinite(n) ? n : null; }
+  if (typeof o === 'object') for (const k of Object.keys(o)) { if (/date|time|offset/i.test(k)) continue; const v = numIn(o[k]); if (v != null) return v; }
+  return null;
+}
+function hrChart(hr5) {
+  const vals = (hr5 || []).filter((v) => v != null);
+  if (!vals.length) return '<p class="sub">まだ心拍のデータがありません</p>';
+  const lo = Math.max(30, Math.min(...vals) - 5), hi = Math.max(...vals) + 5;
+  const W = 288, H = 90, y = (v) => H - ((v - lo) / (hi - lo)) * H;
+  let d = '', pen = false;
+  hr5.forEach((v, i) => { if (v == null) { pen = false; return; } d += `${pen ? 'L' : 'M'}${i},${y(v).toFixed(1)}`; pen = true; });
+  const ticks = [0, 6, 12, 18, 24].map((h) => `<span>${h}時</span>`).join('');
+  return `<svg class="hr-chart" viewBox="0 -4 ${W} ${H + 8}" preserveAspectRatio="none" role="img" aria-label="心拍の1日の流れ"><path d="${d}"/></svg><div class="hr-scale"><span>${hi}</span><span>${lo}</span></div><div class="hr-ticks">${ticks}</div>`;
+}
+function renderBody() {
+  const box = $('#bodyView'); if (!box) return;
+  if (page !== 'body') return;
+  if (!GH) { box.innerHTML = '<div class="card"><p>体のデータは GitHub 版の LIFE QUEST で見られます。</p></div>'; return; }
+  if (!bodyData && !bodyLoading) { loadBody(); }
+  if (!bodyData) { box.innerHTML = `<div class="card"><p class="sub">${bodyLoading ? '読み込み中…' : 'まだデータがありません。Fitbit Edge を着けて、Google Health アプリを開くと届きます。'}</p></div>`; return; }
+  const days = Object.keys(bodyData).sort();
+  if (!bodyDay || !bodyData[bodyDay]) bodyDay = days[days.length - 1];
+  const d = bodyData[bodyDay];
+  const i = days.indexOf(bodyDay);
+  const hr = d.heartRate;
+  const tile = (label, value, unit = '', note = '') => `<div class="b-tile"><span class="b-lab">${esc(label)}</span><b>${value ?? '—'}</b><span class="b-unit">${esc(unit)}</span>${note ? `<span class="b-note">${esc(note)}</span>` : ''}</div>`;
+  const dailyTiles = BODY_DAILY.map(([k, lab, unit]) => { const v = numIn(d.daily?.[k]?.[0]); return tile(lab, v == null ? null : Math.round(v * 10) / 10, unit); }).join('');
+  const sleepMin = (d.sleep || []).reduce((t, s) => { const iv = s.interval; return t + (iv ? (Date.parse(iv.endTime) - Date.parse(iv.startTime)) / 60000 : 0); }, 0);
+  const sleepTxt = sleepMin ? `${Math.floor(sleepMin / 60)}時間${Math.round(sleepMin % 60)}分` : null;
+  const fetched = d.fetchedAt ? new Date(d.fetchedAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  const recent = days.slice(-14).reverse().map((k) => { const x = bodyData[k]; const rhr = numIn(x.daily?.['daily-resting-heart-rate']?.[0]); const hrv = numIn(x.daily?.['daily-heart-rate-variability']?.[0]); return `<tr data-bodyday="${k}" class="${k === bodyDay ? 'on' : ''}"><td>${fmtDate(k)}</td><td>${x.heartRate?.avg ?? '—'}</td><td>${rhr ?? '—'}</td><td>${hrv == null ? '—' : Math.round(hrv)}</td><td>${x.steps ?? '—'}</td></tr>`; }).join('');
+  box.innerHTML = `
+    <div class="b-head">
+      <button class="b-btn" data-bodynav="-1" ${i <= 0 ? 'disabled' : ''} aria-label="前の日">‹</button>
+      <h2>${fmtDate(bodyDay)}</h2>
+      <button class="b-btn" data-bodynav="1" ${i >= days.length - 1 ? 'disabled' : ''} aria-label="次の日">›</button>
+      <button class="b-btn b-reload" data-bodyreload>最新にする</button>
+    </div>
+    <p class="sub">Fitbit Edge のデータ。最終取り込み ${esc(fetched)}（1日4回：6・12・18・24時）</p>
+    <div class="card"><div class="sec-head"><h3>心拍</h3><span class="sub">${hr ? `${hr.count.toLocaleString()}件・2秒ごと` : ''}</span></div>
+      <div class="b-tiles">${tile('平均', hr?.avg, 'bpm')}${tile('最低', hr?.min, 'bpm')}${tile('最高', hr?.max, 'bpm')}</div>
+      <div class="hr-wrap">${hrChart(d.hr5)}</div></div>
+    <div class="card"><div class="sec-head"><h3>夜の回復</h3><span class="sub">寝ている間に測るもの</span></div>
+      <div class="b-tiles">${tile('睡眠', sleepTxt)}${dailyTiles}</div></div>
+    <div class="card"><div class="sec-head"><h3>活動</h3></div>
+      <div class="b-tiles">${tile('歩数', d.steps?.toLocaleString(), '歩')}${tile('活動時間', d.activeMinutes, '分')}${tile('アクティブゾーン', d.activeZoneMinutes, '分')}${tile('座っていた時間', d.sedentaryMinutes, '分')}${tile('運動の記録', (d.exercise || []).length, '回')}</div></div>
+    <div class="card"><div class="sec-head"><h3>最近14日</h3><span class="sub">行を押すとその日へ</span></div>
+      <div class="b-table-wrap"><table class="b-table"><thead><tr><th>日付</th><th>平均心拍</th><th>安静時心拍</th><th>HRV</th><th>歩数</th></tr></thead><tbody>${recent}</tbody></table></div></div>`;
+}
+document.addEventListener('click', (ev) => {
+  const nav = ev.target.closest('[data-bodynav]');
+  if (nav && bodyData) { const days = Object.keys(bodyData).sort(); const i = days.indexOf(bodyDay) + Number(nav.dataset.bodynav); if (days[i]) { bodyDay = days[i]; renderBody(); } return; }
+  if (ev.target.closest('[data-bodyreload]')) { loadBody(true); return; }
+  const row = ev.target.closest('[data-bodyday]');
+  if (row) { bodyDay = row.dataset.bodyday; renderBody(); }
+});
+
 function switchTab(name) {
   page = name;
   document.querySelectorAll('.tab').forEach((s) => { s.hidden = s.dataset.tab !== name; });

@@ -648,3 +648,27 @@ kbd { font-family: var(--mono); font-size: 10.5px; padding: 0 5px; border-radius
 .chips button.rc-chip { border-color: #2fa8a0; color: #2fa8a0; }
 .chips button.rc-chip.ghost { border-style: dashed; }
 @media (max-width: 640px) { .recipe-grid { grid-template-columns: 1fr; } .fl-row { flex-direction: column; gap: 0; } }
+
+/* ── 体のデータ ── */
+.b-head{display:flex;align-items:center;gap:8px;margin:4px 0 2px}
+.b-head h2{margin:0;font-size:1.15rem;flex:1;text-align:center}
+.b-btn{min-width:36px;padding:6px 10px;border-radius:10px;border:1px solid rgba(127,127,127,.3);background:transparent;color:inherit;font:inherit;cursor:pointer}
+.b-btn:disabled{opacity:.3;cursor:default}
+.b-reload{flex:0 0 auto;font-size:.8rem}
+.b-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:8px}
+.b-tile{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;background:var(--soft,rgba(127,127,127,.08))}
+.b-tile b{font-size:1.35rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.b-lab{font-size:.75rem;opacity:.7}
+.b-unit,.b-note{font-size:.72rem;opacity:.6}
+.hr-wrap{position:relative;margin-top:10px}
+.hr-chart{width:100%;height:140px;overflow:visible}
+.hr-chart path{fill:none;stroke:#e2557a;stroke-width:1.4;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.hr-ticks{display:flex;justify-content:space-between;font-size:.72rem;opacity:.55;margin-top:2px}
+.hr-scale{position:absolute;top:0;right:0;bottom:22px;display:flex;flex-direction:column;justify-content:space-between;font-size:.7rem;opacity:.55;pointer-events:none}
+.b-table-wrap{overflow-x:auto}
+.b-table{width:100%;border-collapse:collapse;font-size:.85rem;font-variant-numeric:tabular-nums}
+.b-table th,.b-table td{padding:6px 8px;text-align:right;border-bottom:1px solid rgba(127,127,127,.15);white-space:nowrap}
+.b-table th:first-child,.b-table td:first-child{text-align:left}
+.b-table tbody tr{cursor:pointer}
+.b-table tbody tr.on{background:rgba(226,85,122,.10)}
+@media (max-width:600px){.b-tiles{grid-template-columns:repeat(2,1fr)}.hr-chart{height:120px}}
