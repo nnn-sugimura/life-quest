@@ -1,6 +1,6 @@
 {
   "_note": "初期設定。上書きしたい値だけ データの置き場/config.json に書く。中身はTWC事典 第1巻（8週間プログラム）にもとづく",
-  "playerName": "杉村",
+  "playerName": "naoki",
   "dayStartHour": 4,
   "morningTime": "06:30",
   "nightTime": "22:30",
