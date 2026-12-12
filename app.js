@@ -276,7 +276,7 @@ function sceneSvg() {
     ${figure}<g class="flies" filter="url(#${id}l)">${flies}</g><rect y="${H - 70}" width="${W}" height="70" fill="url(#${id}f)" stroke="none"/></svg>`;
 }
 
-// ── 自分の取扱説明書：記録から「体感エネルギーが高い日の共通点」を出す ──
+// ── 調子がいい日の傾向：記録から「体感エネルギーが高い日の共通点」を出す ──
 let insCache = null;
 function insights() {
   if (insCache && insCache.src === state.timeline) return insCache;
@@ -310,25 +310,25 @@ function insights() {
   const diaryDays = tl.filter((x) => x.diary).length;
   const unlocked = list.filter((i) => i.unlocked).length;
   const score = Math.min(100, Math.round(40 * Math.min(1, days / 30) + 40 * (unlocked / list.length) + 20 * Math.min(1, diaryDays / 14)));
-  const label = score >= 80 ? '自分より詳しい' : score >= 60 ? 'よき理解者' : score >= 40 ? 'わかってきた' : score >= 20 ? '顔なじみ' : '出会ったばかり';
+  const label = score >= 80 ? 'ほぼ分かった' : score >= 60 ? 'だいぶ分かった' : score >= 40 ? '半分ほど分かった' : score >= 20 ? '少し分かった' : 'まだこれから';
   const nextUp = list.filter((i) => !i.unlocked).sort((p, q) => p.need - q.need)[0] || null;
   insCache = { src: tl, list, days, diaryDays, unlocked, score, label, nextUp };
   return insCache;
 }
 const insTitle = (i) => (i.diff >= 0.3 ? `${i.a}は、体感が高い` : i.diff <= -0.3 ? `${i.a}は、体感が低い` : `${i.a}も${i.b}も、体感はほぼ同じ`);
 
-// 相棒のひとこと：自分の傾向 → 今朝の作戦 → 次に分かること の順
+// ひとこと：自分の傾向 → 今朝の作戦 → 次に分かること の順
 function voice() {
   if (viewDate !== state.today) return null;
   const ins = insights(); const done = doneCats(); const d = state.day;
   const tip = ins.list.filter((i) => i.unlocked && i.diff >= 0.3 && !i.next && !done[i.cat]).sort((p, q) => q.diff - p.diff)[0];
   if (tip) return { k: 'あなたの傾向', t: `${tip.a}は、体感エネルギーが平均 +${tip.diff.toFixed(1)}。今日はまだです。`, cat: tip.cat };
-  if (d.energy != null && d.energy >= 80) return { k: '今日の状態', t: `エネルギー ${d.energy}。ハイエネルギーの日です。何が効いたか、夜の内省で1行だけ残しておきましょう。`, go: 'reflect' };
+  if (d.energy != null && d.energy >= 80) return { k: '今日の状態', t: `エネルギー ${d.energy}。ハイエネルギーの日です。何がよかったかを夜の内省に1行書いてください。`, go: 'reflect' };
   if (state.morning?.message) return { k: '今朝の作戦', t: state.morning.message };
   const y = state.timeline.find((x) => x.date === shiftDate(state.today, -1));
-  if (ins.nextUp && ins.days >= 1) return { k: `理解度 ${ins.score}%`, t: `あと${ins.nextUp.need}日ぶんの記録で「${ins.nextUp.a}」と体感の関係が分かります。睡眠と体感（1〜5）を毎日入れると早く育ちます。`, cat: 'sleep' };
-  if (y?.energy != null) return { k: '昨日', t: `昨日のエネルギーは ${y.energy}。今日は朝の小さな負荷から。` };
-  return { k: 'はじめまして', t: '記録が集まるほど、あなたの「調子がいい日の共通点」が見えてきます。まずは睡眠と体感エネルギーから。', cat: 'sleep' };
+  if (ins.nextUp && ins.days >= 1) return { k: `理解度 ${ins.score}%`, t: `あと${ins.nextUp.need}日ぶんの記録で「${ins.nextUp.a}」と体感の関係が分かります。睡眠と体感（1〜5）を毎日入れると早く分かります。`, cat: 'sleep' };
+  if (y?.energy != null) return { k: '昨日', t: `昨日のエネルギーは ${y.energy}。今日は朝の小さな負荷から始めてください。` };
+  return { k: 'はじめまして', t: '記録がたまると、調子がいい日に共通することが分かります。まず睡眠と体感エネルギーを入れてください。', cat: 'sleep' };
 }
 
 function renderHero() {
@@ -339,8 +339,8 @@ function renderHero() {
   const parts = (d.energyParts || []).filter((p) => p.v != null);
   const v = voice();
   $('#hero').innerHTML = `<div class="scene-wrap"><button class="scene" data-go="me" aria-label="自分の木を見る">${sceneSvg()}</button>
-      <div class="scene-top">${faceHtml('sm')}<span class="hello"><i>${esc(ch.name)}の旅　${insights().days}日目</i>${isToday ? `${hello}、${esc(ch.name)}` : `${fmtDate(viewDate)}の記録`}</span><span class="lv">Lv <b id="lvNum">${ch.level}</b>・${stageOf(ch.level)}</span></div>
-      <button class="e-read" data-cat="sleep" aria-label="睡眠と体感を記録"><b id="energyNum" class="${e == null ? 'none' : e >= 80 ? 'hi' : ''}">${e ?? '?'}</b><span><i>今日のエネルギー</i><em>${e == null ? '睡眠と体感を入れると灯る' : e >= 80 ? 'ハイエネルギー' : `80まで あと${80 - e}`}</em></span></button>
+      <div class="scene-top">${faceHtml('sm')}<span class="hello"><i>${esc(ch.name)}・${insights().days}日目</i>${isToday ? `${hello}、${esc(ch.name)}` : `${fmtDate(viewDate)}の記録`}</span><span class="lv">Lv <b id="lvNum">${ch.level}</b>・${stageOf(ch.level)}</span></div>
+      <button class="e-read" data-cat="sleep" aria-label="睡眠と体感を記録"><b id="energyNum" class="${e == null ? 'none' : e >= 80 ? 'hi' : ''}">${e ?? '?'}</b><span><i>今日のエネルギー</i><em>${e == null ? '睡眠と体感を入れると出ます' : e >= 80 ? 'ハイエネルギー' : `80まで あと${80 - e}`}</em></span></button>
       ${(d.photos || []).length ? `<span class="polaroid"><img data-src="${photoUrl(viewDate, d.photos[0].id)}" alt="" data-view="${d.photos[0].id}"></span>` : (isToday ? `<button class="polaroid empty" data-act="photo" aria-label="今日の一枚を残す">${CAM}<i>今日の一枚</i></button>` : '')}
     </div>
     <div class="eparts">${parts.map((p) => `<span>${esc(p.name)} <b>${p.v}</b></span>`).join('') || `<span>${esc(ch.purpose || 'ハイエネルギーで生きる')}</span>`}${ch.energyStreak > 1 ? `<span class="gold">ハイエネルギー ${ch.energyStreak}日連続</span>` : ''}</div>
@@ -349,7 +349,7 @@ function renderHero() {
 }
 
 // 次の一手：1つだけ
-// いま、これだけ：やることは常に1つだけ見せる。「あとにする」で次の候補へ
+// 次にやること：やることは常に1つだけ見せる。「あとにする」で次の候補へ
 var skipped = new Set();
 function renderNext() {
   const el = $('#nextAction');
@@ -359,25 +359,25 @@ function renderNext() {
   const q = (id) => !(d.dailies.find((x) => x.id === id) || { done: true }).done;
   const saltNeed = h < 11 ? 1 : h < 16 ? 2 : 3;
   const C = (id) => CATS.find((c) => c.id === id);
-  const mk = (ok, id, t, s, act = 'cat', btn = 'やった') => (ok ? { cat: id, color: C(id)?.color || 'var(--sun)', t, s, act, btn } : null);
+  const mk = (ok, id, t, s, act = 'cat', btn = '記録する') => (ok ? { cat: id, color: C(id)?.color || 'var(--sun)', t, s, act, btn } : null);
   const list = [
-    !state.loginClaimed ? { cat: 'chest', color: 'var(--sun)', t: '今日の宝箱を開ける', s: '毎日ひとつ。7日目は大当たり', act: 'chest', btn: '開ける' } : null,
-    mk(q('morning') && h < 12, 'morning', '朝イチに、小さな負荷を1つ', '外を歩く・冷水シャワー・億劫なことを1分'),
-    mk(!done.sleep && h < 14, 'sleep', 'よく眠れた？', '睡眠と、今の体感を入れる', 'cat', '入れる'),
+    !state.loginClaimed ? { cat: 'chest', color: 'var(--sun)', t: '今日の宝箱を開ける', s: '1日1つ開けられます。7日目はいい報酬が出ます', act: 'chest', btn: '開ける' } : null,
+    mk(q('morning') && h < 12, 'morning', '朝のうちに小さな負荷を1つ', '外を歩く・冷水シャワー・億劫なことを1分'),
+    mk(!done.sleep && h < 14, 'sleep', '睡眠と体感を入れる', '今日のエネルギーが出ます', 'cat', '入れる'),
     mk(q('salt') && m.saltTimes < saltNeed, 'salt', '白湯に塩を入れて飲む', `${m.saltTimes + 1}回目・今日は ${m.saltG} / ${state.saltTarget}g`),
-    mk(!done.food && h >= 10, 'food', '食べたものを残す', 'ざっくりで大丈夫', 'cat', '入れる'),
-    mk(q('walk') && h >= 12, 'move', '外を歩く', `あと ${Math.max(0, (d.stepsTarget || 6000) - m.steps).toLocaleString()} 歩。早歩き20分でもいい`, 'cat', '入れる'),
-    mk(q('breath'), 'breath', '5分だけ、呼吸する', '5秒吸って、5秒吐く'),
-    mk(q('read'), 'read', '本を1ページ読む', '1ページでいい'),
+    mk(!done.food && h >= 10, 'food', '食べたものを記録する', 'だいたいで構いません', 'cat', '入れる'),
+    mk(q('walk') && h >= 12, 'move', '外を歩く', `あと ${Math.max(0, (d.stepsTarget || 6000) - m.steps).toLocaleString()} 歩。早歩き20分でも達成です`, 'cat', '入れる'),
+    mk(q('breath'), 'breath', '5分、呼吸法をする', '5秒吸って5秒吐きます'),
+    mk(q('read'), 'read', '本を1ページ読む', '1ページで達成です'),
     mk(q('cook') && h >= 17, 'cook', '1食つくる', '質の良い素材で', 'cat', '入れる'),
-    mk(q('night') && h >= 20, 'night', '灯りを落として、スマホを離す', 'ロウソク1本くらいの明るさへ'),
-    mk(!state.day.review?.submittedAt && h >= 19, 'diary', '今日を1行だけ振り返る', '問いに答えるだけ', 'reflect', '書く'),
+    mk(q('night') && h >= 20, 'night', '部屋を暗くして、スマホを手元から離す', 'ロウソク1本くらいの明るさにします'),
+    mk(!state.day.review?.submittedAt && h >= 19, 'diary', '今日を1行だけ振り返る', '問いに1行で答えます', 'reflect', '書く'),
     mk(!done.photo, 'photo', '今日の一枚を残す', '食事でも景色でも', 'photo', '撮る'),
   ].filter(Boolean);
   let rest = list.filter((x) => !skipped.has(x.cat)); if (!rest.length && list.length) { skipped.clear(); rest = list; }
   const p = rest[0];
-  if (!p) { el.innerHTML = `<div class="now-k">いま、これだけ</div><div class="now-t">今日はもう十分。</div><div class="now-s">あとは好きに過ごそう。景色が今日のぶん育ちました</div>`; return; }
-  el.innerHTML = `<div class="now-k">いま、これだけ</div><div class="now-ic">${tileHtml(p.cat === 'chest' ? 'main' : p.cat, p.color)}</div><div class="now-t">${esc(p.t)}</div><div class="now-s">${esc(p.s)}</div>
+  if (!p) { el.innerHTML = `<div class="now-k">次にやること</div><div class="now-t">今日やることは全部終わりました</div><div class="now-s">おつかれさまでした</div>`; return; }
+  el.innerHTML = `<div class="now-k">次にやること</div><div class="now-ic">${tileHtml(p.cat === 'chest' ? 'main' : p.cat, p.color)}</div><div class="now-t">${esc(p.t)}</div><div class="now-s">${esc(p.s)}</div>
     <button class="btn gold now-go" data-next="${p.act}" data-cat="${p.cat}">${p.btn}</button>${rest.length > 1 ? `<button class="link-btn now-skip" data-act="skip" data-skip="${p.cat}">あとにする</button>` : ''}`;
 }
 
@@ -391,7 +391,7 @@ function questRing(q) {
 function renderQuests() {
   const d = state.day; const w = state.week; const th = Math.max(1, d.dailies.length - 2);
   const left = Math.max(0, th - d.doneCount);
-  $('#questPanel').innerHTML = `<div class="card-head"><h2>今日の灯り</h2>${d.perfect ? '<span class="badge gold">パーフェクト</span>' : `<span class="sub">${d.doneCount} / ${d.dailies.length}・押すと入れられる</span>`}</div>
+  $('#questPanel').innerHTML = `<div class="card-head"><h2>今日のクエスト</h2>${d.perfect ? '<span class="badge gold">パーフェクト</span>' : `<span class="sub">${d.doneCount} / ${d.dailies.length}・押すと記録できます</span>`}</div>
     <div class="quests">${d.dailies.map((q) => `<button class="quest ${q.done ? 'done' : ''}" id="q-${q.id}" data-quest="${q.id}">${questRing(q)}<b>${esc(QUEST_SHORT[q.id] || q.title)}</b></button>`).join('')}</div>`;
 }
 
@@ -400,7 +400,7 @@ function renderMain() {
   const el = $('#mainCard');
   if (m) {
     const why = state.morning?.main && state.morning.main.title === m.title ? state.morning.main.why : '';
-    el.innerHTML = `<div class="card-head"><h2>メインクエスト</h2><span class="sub">${esc(statName(m.stat))} +40 XP${m.suggested ? '・相棒の提案' : ''}</span></div>
+    el.innerHTML = `<div class="card-head"><h2>メインクエスト</h2><span class="sub">${esc(statName(m.stat))} +40 XP${m.suggested ? '・提案から' : ''}</span></div>
       <button class="mq ${m.done ? 'done' : ''}" data-act="mq-toggle"><span class="cb"></span><span class="mq-title">${esc(m.title)}</span></button>${why ? `<p class="note">${esc(why)}</p>` : ''}
       <div class="row-end"><button class="link-btn" data-act="mq-clear">別のにする</button></div>`;
     return;
@@ -434,7 +434,7 @@ function renderTasks() {
     ${done.length ? `<details class="card fold"><summary>終わったこと<span class="sub">${done.length}件</span></summary>${done.map(taskRow).join('')}</details>` : ''}`;
 }
 
-// 相棒の作戦（朝のブリーフィング＋今からの提案）
+// 今日の提案（朝のブリーフィング＋今からの提案）
 function renderCoach() {
   const el = $('#coachCard'); const m = state.morning; const isToday = viewDate === state.today;
   if (!isToday && !m) { el.hidden = true; return; }
@@ -453,13 +453,13 @@ function renderCoach() {
     const item = (x, cat) => `<li><div><b>${esc(x.t)}</b><span>${esc(x.s)}</span></div><button class="chip" data-cat="${cat}">記録</button></li>`;
     const rows = [...r.move.slice(0, 2).map((x) => item(x, /呼吸/.test(x.tmpl) ? 'breath' : /朝散歩/.test(x.tmpl) ? 'morning' : 'move')), ...r.food.slice(0, 2).map((x) => item(x, x.tmpl.startsWith('白湯') ? 'salt' : 'food'))];
     const aiBlock = state.adviceRunning ? '<p class="wait">今日の記録と予定を読んで、提案を考えています</p>'
-      : ai ? `<div class="adv-ai"><div class="label">相棒の提案・${hhmm(ai.at)}</div>${ai.one ? `<p class="brief-msg">${esc(ai.one)}</p>` : ''}
+      : ai ? `<div class="adv-ai"><div class="label">提案・${hhmm(ai.at)}</div>${ai.one ? `<p class="brief-msg">${esc(ai.one)}</p>` : ''}
         ${ai.food ? `<div class="adv-sec"><b>食事　${esc(ai.food.title)}</b><ul>${ai.food.menu.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><span>${esc(ai.food.why)}</span></div>` : ''}
         ${ai.move ? `<div class="adv-sec"><b>運動　${esc(ai.move.title)}</b><ul>${ai.move.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><span>${esc(ai.move.why)}</span></div>` : ''}</div>` : '';
-    adv = `<div class="label mt">今からできること</div><ul class="adv">${rows.join('') || '<li><div><b>今日は整っています</b><span>あとは寝る前の呼吸だけ</span></div></li>'}</ul>${aiBlock}
-      ${state.ai.enabled && !offline && !state.adviceRunning ? `<div class="row-end"><button class="link-btn" data-act="advice">${ai ? '相棒に聞き直す' : '相棒にくわしく聞く'}</button></div>` : ''}`;
+    adv = `<div class="label mt">今からできること</div><ul class="adv">${rows.join('') || '<li><div><b>今日やることは残っていません</b><span>寝る前に呼吸法をすれば終わりです</span></div></li>'}</ul>${aiBlock}
+      ${state.ai.enabled && !offline && !state.adviceRunning ? `<div class="row-end"><button class="link-btn" data-act="advice">${ai ? '提案を作り直す' : 'くわしい提案を見る'}</button></div>` : ''}`;
   }
-  el.innerHTML = `<div class="card-head"><h2>相棒の作戦</h2><span class="sub">${pg.theme ? `第${pg.week}週・${esc(pg.theme.replace(/^WEEK\d+\s*/, ''))}` : ''}</span></div>
+  el.innerHTML = `<div class="card-head"><h2>今日の提案</h2><span class="sub">${pg.theme ? `第${pg.week}週・${esc(pg.theme.replace(/^WEEK\d+\s*/, ''))}` : ''}</span></div>
     ${pg.tip ? `<p class="theme">${esc(pg.tip)}</p>` : ''}${brief}${adv}`;
 }
 
@@ -470,7 +470,7 @@ function renderFood() {
   $('#foodCard').innerHTML = `<div class="card-head"><h2>今日の食</h2><span class="sub">${m.meals}回・${m.kcal.toLocaleString()} kcal</span><button class="link-btn" data-go="recipes">レシピ帳</button></div>
     <div class="food"><button class="salt-ring" data-cat="salt" aria-label="水と塩を記録"><svg viewBox="0 0 72 72"><circle class="bg" cx="36" cy="36" r="${r}"/><circle class="fg" cx="36" cy="36" r="${r}" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - p)}" transform="rotate(-90 36 36)"/></svg><span><b>${Math.round(m.saltG * 10) / 10}</b><i>塩 / ${st}g</i></span></button>
     <div class="macros">${rows.map(([n, label, frac, col]) => `<div><div class="macro-head"><span>${n}</span><span>${label}</span></div><div class="thin"><i style="width:${pct(frac)};background:${col}"></i></div></div>`).join('')}</div></div>
-    ${m.unknownFoods ? `<p class="note">辞書にない食品が ${m.unknownFoods} 品。相棒が栄養を推定します。</p>` : ''}`;
+    ${m.unknownFoods ? `<p class="note">辞書にない食品が ${m.unknownFoods} 品。栄養はあとで推定します。</p>` : ''}`;
 }
 
 function renderEntries() {
@@ -481,8 +481,8 @@ function renderEntries() {
     ${es.length ? es.slice().reverse().map((e) => {
       const [t, s] = entryText(e);
       const cat = CATS.find((c) => c.id === KIND_CAT[e.kind]) || CATS.find((c) => c.id === 'diary');
-      return `<div class="entry ${e.pending ? 'pending' : ''}">${tileHtml(cat.id, cat.color)}<div class="e-main">${esc(t)}<div class="e-sub">${esc(s)}${e.pending ? '・相棒が確認中' : ''}</div></div><span class="e-time">${hhmm(e.ts)}</span><button class="x" data-del="${e.id}" aria-label="消す">${X_ICON}</button></div>`;
-    }).join('') + pendHtml : (pendHtml || '<div class="empty">まだ記録がありません。上のクエストを押すか、＋ から始めましょう</div>')}`;
+      return `<div class="entry ${e.pending ? 'pending' : ''}">${tileHtml(cat.id, cat.color)}<div class="e-main">${esc(t)}<div class="e-sub">${esc(s)}${e.pending ? '・確認中' : ''}</div></div><span class="e-time">${hhmm(e.ts)}</span><button class="x" data-del="${e.id}" aria-label="消す">${X_ICON}</button></div>`;
+    }).join('') + pendHtml : (pendHtml || '<div class="empty">まだ記録がありません。＋ を押して記録してください</div>')}`;
 }
 
 // 自分の顔写真：この端末の中にだけ置く（小さく縮めて保存）
@@ -505,16 +505,16 @@ function photoStrip() {
 function renderTodayPhoto() {
   const ps = state.day.photos || []; const el = $('#photoCard'); if (!el) return;
   const st = photoStrip();
-  const head = `<div class="card-head"><h2>${viewDate === state.today ? '毎日の一枚' : 'この日の写真'}</h2><span class="sub">${st.run > 1 ? `${st.run}日つづいている` : ps.length ? `${ps.length}枚` : '1日1枚、今日を残す'}</span></div>${st.html}`;
+  const head = `<div class="card-head"><h2>${viewDate === state.today ? '毎日の一枚' : 'この日の写真'}</h2><span class="sub">${st.run > 1 ? `${st.run}日つづいている` : ps.length ? `${ps.length}枚` : '1日1枚、写真を残します'}</span></div>${st.html}`;
   if (!ps.length) { el.innerHTML = `${head}<button class="snap-empty" data-act="photo">${CAM}<b>${uploading ? '写真を保存しています' : '今日の一枚を残す'}</b></button>`; return; }
   el.innerHTML = `${head}<div class="snaps">${ps.map((p) => `<img data-src="${photoUrl(viewDate, p.id)}" alt="${esc(p.caption || '')}" data-view="${p.id}">`).join('')}<button data-act="photo" aria-label="写真を足す">${uploading ? '…' : '＋'}</button></div>`;
 }
 
 function renderMemo() {
   const ms = state.memos || [];
-  $('#memoCard').innerHTML = `<div class="card-head"><h2>心に留めること</h2></div>
+  $('#memoCard').innerHTML = `<div class="card-head"><h2>メモ</h2></div>
     ${ms.map((m) => `<div class="task ${m.done ? 'done' : ''}"><button class="cb" data-memo-toggle="${m.id}" aria-label="済"></button><span class="tt">${esc(m.text)}</span><button class="x" data-memo-del="${m.id}" aria-label="消す">${X_ICON}</button></div>`).join('')}
-    <input class="in ghost" id="memoIn" placeholder="＋ 忘れたくないことを1行（Enter）" enterkeyhint="done">`;
+    <input class="in ghost" id="memoIn" placeholder="＋ メモを1行書く（Enter）" enterkeyhint="done">`;
 }
 
 const IC = {
@@ -915,7 +915,7 @@ function dailyWeek() {
 }
 function dailyGrowth() {
   const mk = viewDate.slice(0, 7); const g = (state.growth || {})[mk] || {};
-  return `<div class="rp"><article class="card" style="background:var(--blue-bg);border-color:transparent"><span class="sub" style="color:var(--ink-2)">自分の成長を振り返るための月次レポートです。月の終わりに書くと、相棒の提案にも使われます。</span></article>
+  return `<div class="rp"><article class="card" style="background:var(--blue-bg);border-color:transparent"><span class="sub" style="color:var(--ink-2)">自分の成長を振り返るための月次レポートです。月の終わりに書くと、提案にも使われます。</span></article>
     <article class="card"><div class="card-head"><h2>${Number(mk.slice(0, 4))}年${Number(mk.slice(5))}月のレポート</h2></div>
       <div class="label" style="margin-bottom:4px"><span class="badge done">伸びたこと</span></div><textarea class="ta" id="grGrew" placeholder="例：朝の冷水シャワーが習慣になり、午前のエネルギーが上がった">${esc(g.grew || '')}</textarea>
       <div class="label" style="margin:10px 0 4px"><span class="badge todo">繰り返し詰まっていること</span></div><textarea class="ta" id="grStuck" placeholder="例：会食の次の日はエネルギーが60を切る">${esc(g.stuck || '')}</textarea>
@@ -937,7 +937,7 @@ function syncDraft() {
 async function saveReport(submit) {
   syncDraft(); const dr = reportDraft();
   const r = await api('/api/report', { method: 'POST', body: { date: viewDate, hitokoto: dr.hitokoto, values: dr.values, text: dr.text, tomorrow: dr.tomorrow, toTasks: dr.toTasks, submit, coach: submit && state.ai.enabled, rest: false } });
-  toast(submit ? '渡しました。相棒が読んでいます' : '下書きを保存しました', '日');
+  toast(submit ? '送りました。返事を作っています' : '下書きを保存しました', '日');
   apply(r, true);
 }
 function toast(text, glyph = '・', extra = '') {
@@ -1089,8 +1089,8 @@ async function celebrate(prev, next) {
   if (next.day.energy != null && (prev.day.energy == null || next.day.energy > prev.day.energy)) steps.push(async () => { const el = $('#energyNum'); if (el) { el.classList.remove('streak-pulse'); void el.offsetWidth; el.classList.add('streak-pulse'); } });
   if ((prev.day.energy ?? 0) < 80 && (next.day.energy ?? 0) >= 80) moment('HIGH ENERGY', `${next.day.energy}`, '今日はハイエネルギー。これが人生の目的の状態', false);
   if (!prev.morning && next.morning && next.date === next.today) steps.push(async () => toast('今日の作戦が届きました', '朝'));
-  if (!prev.day.review?.coach && next.day.review?.coach) steps.push(async () => toast('相棒から返事が届きました', '書'));
-  if ((!prev.advice && next.advice) || (prev.advice && next.advice && prev.advice.at !== next.advice.at)) steps.push(async () => toast('相棒の提案が届きました', '案'));
+  if (!prev.day.review?.coach && next.day.review?.coach) steps.push(async () => toast('返事が届きました', '書'));
+  if ((!prev.advice && next.advice) || (prev.advice && next.advice && prev.advice.at !== next.advice.at)) steps.push(async () => toast('提案が届きました', '案'));
 
   for (const s of steps) { await s(); await wait(260); }
 
@@ -1187,16 +1187,16 @@ document.addEventListener('click', (ev) => {
 });
 
 // ── 内省 ──
-const QUESTIONS = ['今日いちばん心が動いた瞬間は？', '今日の自分に、ひとこと声をかけるなら？', '今日やらなくてよかったことは？', '今日ありがたかったことを1つ', '事実と解釈がごちゃ混ぜになった場面は？', '今日の自分は、何を大事にしていた？', '体はどんなサインを出していた？', '明日の自分に引き継ぎたいことは？', '今日いちばん楽しかったことは？', '10年後の自分が今日を見たら、何と言う？'];
+const QUESTIONS = ['今日いちばん心が動いた瞬間は？', '今日の自分に、ひとこと声をかけるなら？', '今日やらなくてよかったことは？', '今日ありがたかったことを1つ', '事実と解釈がごちゃ混ぜになった場面は？', '今日の自分は、何を大事にしていた？', '体の調子はどうだった？', '明日の自分に引き継ぎたいことは？', '今日いちばん楽しかったことは？', '10年後の自分が今日を見たら、何と言う？'];
 let qShift = 0;
 function nightQuestions() {
   const d = state.day; const out = [];
-  if (d.energy != null && d.energy >= 80) out.push(`今日のエネルギーは ${d.energy}。何が効いたと思う？`);
-  if (d.energy != null && d.energy < 50) out.push(`今日のエネルギーは ${d.energy}。体は何を伝えていた？（事実だけ書いてみる）`);
+  if (d.energy != null && d.energy >= 80) out.push(`今日のエネルギーは ${d.energy}。何がよかったと思う？`);
+  if (d.energy != null && d.energy < 50) out.push(`今日のエネルギーは ${d.energy}。体の調子はどうだった？（事実だけ書く）`);
   if (d.main?.done) out.push(`「${d.main.title}」を達成。やる前とやった後で、何が変わった？`);
-  if (d.main && !d.main.done) out.push(`「${d.main.title}」は今日は進まなかった。邪魔したものは何？（責めずに観測）`);
+  if (d.main && !d.main.done) out.push(`「${d.main.title}」は今日は進まなかった。進まなかった理由は何？（責めずに事実だけ書く）`);
   const miss = d.dailies.filter((q) => !q.done && q.id !== 'reflect');
-  if (d.perfect) out.push('今日はパーフェクト。いちばん効いた習慣はどれ？');
+  if (d.perfect) out.push('今日はパーフェクト。いちばんよかった習慣はどれ？');
   else if (miss.length && miss.length <= 3) out.push(`「${QUEST_SHORT[miss[0].id] || miss[0].title}」が残った。明日できる形にするなら、どう小さくする？`);
   const seed = Number(viewDate.replace(/-/g, ''));
   for (let i = 0; i < QUESTIONS.length; i += 1) out.push(QUESTIONS[(seed + i * 3) % QUESTIONS.length]);
@@ -1216,10 +1216,10 @@ function renderDaily() {
 }
 function coachHtml(rv) {
   if (!rv) return '';
-  if (rv.requested && !rv.coach) return '<article class="card letter"><p class="wait">相棒が今日の記録を読んでいます（1〜2分）</p></article>';
+  if (rv.requested && !rv.coach) return '<article class="card letter"><p class="wait">返事を作っています（1〜2分）</p></article>';
   if (!rv.coach) return '';
   const lines = rv.coach.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const m = l.match(/^(良かった|気づき|問い|明日の一手)\s*[:：]\s*(.+)$/); return m ? `<div class="coach-line"><b>${m[1]}</b><span>${esc(m[2])}</span></div>` : `<div class="coach-line"><b></b><span>${esc(l)}</span></div>`; }).join('');
-  return `<article class="card letter"><div class="card-head"><h2>相棒からの返事</h2><span class="sub">${rv.auto ? '夜の自動ふりかえり' : ''}</span></div>${lines}</article>`;
+  return `<article class="card letter"><div class="card-head"><h2>返事</h2><span class="sub">${rv.auto ? '夜の自動ふりかえり' : ''}</span></div>${lines}</article>`;
 }
 function dailyInput() {
   const d = state.day; const rv = d.review || {}; const dr = reportDraft();
@@ -1237,15 +1237,15 @@ function dailyInput() {
       ${d.main ? `<div class="sub">メイン：${esc(d.main.title)}${d.main.done ? '（達成）' : ''}</div>` : ''}</div>
       ${(d.photos || []).length ? `<img class="ds-photo" data-src="${photoUrl(viewDate, d.photos[0].id)}" alt="" data-view="${d.photos[0].id}">` : ''}</article>
     <article class="card"><label class="step" for="rpHito"><i>1</i>今日をひとことで</label>
-      <input class="in big" id="rpHito" placeholder="例：静かに整った日" value="${esc(dr.hitokoto)}" maxlength="80">
+      <input class="in big" id="rpHito" placeholder="例：よく歩いた日" value="${esc(dr.hitokoto)}" maxlength="80">
       <div class="step"><i>2</i>今夜の問い</div>
       <div class="qcard"><p>${esc(q)}</p><div><button class="chip" data-act="q-use" data-q="${esc(q)}">この問いに答える</button><button class="chip ghost" data-act="q-next">別の問い</button></div></div>
-      <textarea class="ta" id="rpText" rows="5" placeholder="思いつくまま。事実と解釈を分けると、あとで読み返したとき効きます">${esc(dr.text)}</textarea>
+      <textarea class="ta" id="rpText" rows="5" placeholder="思いついたことを書いてください。事実と解釈を分けて書くと、あとで読み返しやすくなります">${esc(dr.text)}</textarea>
       <div class="step"><i>3</i>今日できた「あり方」<span class="sub">いくつでも</span></div>
       <div class="values">${VALUES.map((v) => `<button class="vchip ${dr.values.includes(v.id) ? 'on' : ''}" data-value="${v.id}" style="--c:${v.c}">${v.id}</button>`).join('')}</div>
       <div class="step"><i>4</i>明日の一手<label class="sub right"><input type="checkbox" id="rpToTasks" ${dr.toTasks ? 'checked' : ''}> やることに入れる</label></div>
-      <textarea class="ta" id="rpTomorrow" rows="2" placeholder="1行に1つ。小さく">${esc(dr.tomorrow)}</textarea>
-      <div class="submit-row"><button class="link-btn" data-act="rp-rest">${rv.rest ? '休みを取り消す' : '今日は休む'}</button><span class="grow"></span><button class="btn" data-act="rp-save">下書き</button><button class="btn gold" data-act="rp-submit">${rv.submittedAt ? '書き直して渡す' : '相棒に渡す'}</button></div></article>
+      <textarea class="ta" id="rpTomorrow" rows="2" placeholder="1行に1つ書きます">${esc(dr.tomorrow)}</textarea>
+      <div class="submit-row"><button class="link-btn" data-act="rp-rest">${rv.rest ? '休みを取り消す' : '今日は休む'}</button><span class="grow"></span><button class="btn" data-act="rp-save">下書き</button><button class="btn gold" data-act="rp-submit">${rv.submittedAt ? '書き直して送る' : '送る'}</button></div></article>
     ${coachHtml(rv)}
   </div>`;
 }
@@ -1284,19 +1284,19 @@ function renderMe() {
   const r = 34; const cc = 2 * Math.PI * r;
   $('#meView').innerHTML = `<div class="grid2"><div class="col">
     <article class="card tree-card"><button class="big-tree scene" data-act="tree" aria-label="木をつつく">${sceneSvg()}</button><div id="leafWord" class="leaf-word" hidden></div>
-      <div class="tree-meta">${faceHtml('lg')}<div class="protag">主人公</div><div class="pname">${esc(ch.name)}</div><div class="lvl">Lv <b>${ch.level}</b><span>${stageOf(ch.level)}・旅 ${ins.days}日目</span></div><div class="sub">${ns ? `Lv ${ns[0]} で「${ns[1]}」に育つ` : 'いちばん大きく育ちました'}・あと ${near.left} XP（${esc(state.stats[near.k].name)}）で次のレベル</div></div>
-      <div class="legend"><span>金のマフラーがあなた</span><span>木はレベルで育つ</span><span>葉は今日のクエストで茂る</span><span>蛍は今日クリアした数</span><span>花はパーフェクトの日</span><span>空の光は今日のエネルギー</span></div>
+      <div class="tree-meta">${faceHtml('lg')}<div class="protag">主人公</div><div class="pname">${esc(ch.name)}</div><div class="lvl">Lv <b>${ch.level}</b><span>${stageOf(ch.level)}・${ins.days}日目</span></div><div class="sub">${ns ? `Lv ${ns[0]} で「${ns[1]}」に育つ` : 'いちばん大きく育ちました'}・あと ${near.left} XP（${esc(state.stats[near.k].name)}）で次のレベル</div></div>
+      <div class="legend"><span>金のマフラーの人があなた</span><span>木はレベルで育つ</span><span>葉は今日のクエストで茂る</span><span>蛍は今日クリアした数</span><span>花はパーフェクトの日</span><span>空の光は今日のエネルギー</span></div>
       <div class="mstats">${STAT_KEYS.map((k) => { const s = state.stats[k]; return `<div class="mstat"><div class="stat-name"><i style="background:${STAT_COLOR[k]}"></i>${esc(s.name)}<b>Lv ${s.lv}</b><span>${s.cur} / ${s.next}</span></div><div class="thin"><i style="width:${pct(s.cur / s.next)};background:${STAT_COLOR[k]}"></i></div></div>`; }).join('')}</div>
       <p class="purpose">${esc(ch.purpose || 'ハイエネルギーで生きる')}</p></article>
-    <article class="card"><div class="card-head"><h2>これまでの歩み</h2><span class="sub">累計 ${ch.totalXp.toLocaleString()} XP</span></div>
+    <article class="card"><div class="card-head"><h2>これまでの記録</h2><span class="sub">累計 ${ch.totalXp.toLocaleString()} XP</span></div>
       <div class="facts">${facts.map(([n, v, u]) => `<div><b>${v}<small>${u}</small></b><span>${n}</span></div>`).join('')}</div>
       ${best ? `<button class="best" data-goto-day="${best.date}"><span>いちばん調子がよかった日</span><b>${fmtDate(best.date)}・エネルギー ${best.energy}</b>${CHEV}</button>` : ''}</article>
     <article class="card charts"><div class="card-head"><h2>30日の流れ</h2></div>${[['エネルギー', series('energy'), '', '#f3c05b'], ['体感', series('mood'), ' / 5', '#f08a6c'], ['睡眠', series('sleep'), ' 時間', '#8aa8ff'], ['歩数', series('steps'), ' 歩', '#5fcfae']].map(([n, v, u, col]) => spark(n, v, u, col)).join('')}</article>
   </div><div class="col">
     <article class="card know"><div class="know-ring"><svg viewBox="0 0 80 80"><circle class="bg" cx="40" cy="40" r="${r}"/><circle class="fg" cx="40" cy="40" r="${r}" stroke-dasharray="${cc}" stroke-dashoffset="${cc * (1 - ins.score / 100)}" transform="rotate(-90 40 40)"/></svg><b>${ins.score}<small>%</small></b></div>
-      <div><div class="know-k">あなたへの理解度</div><div class="know-t">${ins.label}</div><div class="sub">${ins.nextUp ? `次に分かること：${esc(ins.nextUp.a)}と体感の関係（あと${ins.nextUp.need}日）` : '今ある問いは全部、答えが出ています'}</div></div></article>
-    <article class="card"><div class="card-head"><h2>自分の取扱説明書</h2><span class="sub">${found.length} / ${ins.list.length} 判明</span></div>
-      <p class="note">毎日の体感エネルギー（1〜5）と記録を見比べて、調子がいい日の共通点を探しています。日数が少ないうちは目安として。</p>
+      <div><div class="know-k">分かったことの割合</div><div class="know-t">${ins.label}</div><div class="sub">${ins.nextUp ? `次に分かること：${esc(ins.nextUp.a)}と体感の関係（あと${ins.nextUp.need}日）` : '調べている項目はすべて結果が出ています'}</div></div></article>
+    <article class="card"><div class="card-head"><h2>調子がいい日の傾向</h2><span class="sub">${found.length} / ${ins.list.length} 判明</span></div>
+      <p class="note">毎日の体感エネルギー（1〜5）と記録を見比べて、調子がいい日の共通点を探しています。日数が少ないうちは目安として見てください。</p>
       ${found.map(insightCard).join('')}${locked.map(insightCard).join('')}</article>
     <button class="card link-card" data-go="body">${tileHtml('move', '#e2557a')}<div><b>体のデータ</b><span>心拍・睡眠・HRV（Fitbit）</span></div>${CHEV}</button>
   </div></div>`;
@@ -1354,7 +1354,7 @@ function runSearch(q) {
   const out = [];
   for (const x of state.timeline.slice().reverse()) if (x.diary && x.diary.includes(q)) out.push({ d: x.date, t: `内省：${x.diary}` });
   for (const t of state.tasks || []) if (t.title.includes(q)) out.push({ d: t.due || '', t: `やること：${t.title}`, task: true });
-  for (const m of state.memos || []) if (m.text.includes(q)) out.push({ d: '', t: `心に留めること：${m.text}` });
+  for (const m of state.memos || []) if (m.text.includes(q)) out.push({ d: '', t: `メモ：${m.text}` });
   if (GH && backend?.searchEntries) for (const e of backend.searchEntries(q)) out.push({ d: e.date, t: e.recipe ? e.raw : `記録：${e.raw}`, recipe: e.recipe });
   box.innerHTML = out.slice(0, 60).map((r) => `<button ${r.recipe ? `data-recipe="${r.recipe}"` : r.task ? 'data-go="tasks"' : r.d ? `data-goto-day="${r.d}"` : ''}><span class="d">${r.d ? fmtShort(r.d) : ''}</span><span>${hl(r.t)}</span></button>`).join('') || '<div class="empty">見つかりませんでした</div>';
 }
@@ -1374,17 +1374,17 @@ function openHelp() {
   const L = $('#helpLayer'); L.hidden = false; delete L.dataset.setup;
   L.innerHTML = `<div class="help-box"><div class="card-head"><h2>LIFE QUEST の遊び方</h2><button class="btn sm" data-act="help-close">閉じる</button></div>
     <div class="help-steps">
-      <div class="help-step"><span class="n">1</span><div><b>今日：クエストを押して記録する</b><span>8つのクエストを押すと、ワンタップの選択肢が出ます。記録するとクエストが自動でクリアになり、木の葉が色づきます。</span></div></div>
-      <div class="help-step"><span class="n">2</span><div><b>内省：夜に問いへ1行だけ答える</b><span>ひとこと・今夜の問い・明日の一手。渡すと相棒が返事を書きます。</span></div></div>
-      <div class="help-step"><span class="n">3</span><div><b>自分：木を育て、自分の取扱説明書を埋める</b><span>睡眠と体感（1〜5）を毎日入れると、調子がいい日の共通点が少しずつ判明します。</span></div></div>
-      <div class="help-step"><span class="n">4</span><div><b>冒険：宝箱・ボス・ミニゲーム</b><span>毎日の宝箱、週のボス、月の大物、実績。続けるほど強くなります。</span></div></div>
+      <div class="help-step"><span class="n">1</span><div><b>今日：クエストを押して記録する</b><span>8つのクエストを押すと、ワンタップの選択肢が出ます。記録するとクエストが自動でクリアになり、木の葉が茂ります。</span></div></div>
+      <div class="help-step"><span class="n">2</span><div><b>内省：夜に問いへ1行だけ答える</b><span>ひとこと・今夜の問い・明日の一手。送ると返事が届きます。</span></div></div>
+      <div class="help-step"><span class="n">3</span><div><b>自分：木の育ち具合と、調子がいい日の傾向を見る</b><span>睡眠と体感（1〜5）を毎日入れると、調子がいい日に共通することが少しずつ分かります。</span></div></div>
+      <div class="help-step"><span class="n">4</span><div><b>冒険：宝箱・ボス・ミニゲーム</b><span>毎日の宝箱、週のボス、月の大物、実績があります。</span></div></div>
     </div>
     <div class="set-row"><button class="btn sm" data-act="sound">押したときの音 ${sound ? 'ON' : 'OFF'}</button><button class="btn sm" id="bgmBtn2" data-act="bgm">自然の音 ${bgm ? 'ON' : 'OFF'}</button>${backend?.settings.token ? '<button class="btn sm" data-act="keylink">鍵つきリンクをコピー</button>' : ''}</div>
     <div class="card-head" style="margin-top:14px"><h2>文章で書くときの見本</h2></div>
     <table class="help-table">${CATS.filter((c) => c.id !== 'photo').map((c) => `<tr><td>${c.name}</td><td>${c.help}</td></tr>`).join('')}
       <tr><td>メイン</td><td><code>メイン 体: ジムに行く</code>　達成したら <code>メイン 完了</code></td></tr>
       <tr><td>登録</td><td><code>登録 いつもの朝 = 卵2個 ご飯150g 納豆1パック</code> → 次から食事の画面に1タップのボタンが出ます</td></tr>
-      <tr><td>その他</td><td>決まった書き方でなくても大丈夫。相棒が中身を見て振り分けます</td></tr></table></div>`;
+      <tr><td>その他</td><td>決まった書き方でなくても構いません。内容を見て振り分けます</td></tr></table></div>`;
 }
 
 // ── 記録シート：項目を選ぶ → ワンタップ。文章でも書ける ──
@@ -1398,10 +1398,10 @@ function quickHtml(id) {
     case 'salt': return `<div class="q-label">白湯に塩。今日は ${m.saltTimes}回・${m.saltG}g（目安 3回・${state.saltTarget}g）</div><div class="chiprow">${chips([['2g', '白湯 塩2g'], ['3g', '白湯 塩3g'], ['4g', '白湯 塩4g'], ['5g', '白湯 塩5g']])}</div>`;
     case 'move': return `<div class="q-label">今日の歩数（目安 ${(state.day.stepsTarget || 6000).toLocaleString()}歩）</div><div class="inline-form"><input class="in big" id="qSteps" type="number" inputmode="numeric" placeholder="${m.steps || 7200}"><button type="button" class="btn gold" data-act="q-steps">記録</button></div>
       <div class="q-label">動いた</div><div class="chiprow">${chips([['早歩き 15分', '早歩き 15分'], ['早歩き 30分', '早歩き 30分'], ['HIIT 4分', 'HIIT 4分'], ['発汗有酸素 25分', '発汗有酸素 25分'], ['ヨガ 30分', 'ヨガ 30分']])}</div>`;
-    case 'breath': return `<div class="q-label">5秒吸って、5秒吐く</div><div class="chiprow">${chips([['呼吸法 5分', '呼吸法 5分'], ['瞑想 5分', '瞑想 5分'], ['瞑想 15分', '瞑想 15分'], ['4-7-8呼吸', '4-7-8 呼吸 5分']])}</div>`;
+    case 'breath': return `<div class="q-label">5秒吸って5秒吐きます</div><div class="chiprow">${chips([['呼吸法 5分', '呼吸法 5分'], ['瞑想 5分', '瞑想 5分'], ['瞑想 15分', '瞑想 15分'], ['4-7-8呼吸', '4-7-8 呼吸 5分']])}</div>`;
     case 'read': return `<div class="q-label">1ページでもクリア</div><div class="inline-form"><input class="in" id="qBook" placeholder="本の名前（なくてもOK）" value="${esc(LS('book') || '')}"><input class="in num" id="qPages" type="number" inputmode="numeric" placeholder="ページ"><button type="button" class="btn gold" data-act="q-read">記録</button></div>
       <div class="chiprow">${chips([['1ページ読んだ', '読書 1ページ'], ['10分読んだ', '読書 10分'], ['30分読んだ', '読書 30分']])}</div>`;
-    case 'night': return `<div class="q-label">ロウソク1本くらいの明るさへ</div><div class="chiprow">${chips([['照明を落とした', '照明を落とした'], ['スマホを離した', 'スマホを離した'], ['両方やった', '照明を落とした。スマホを離した']])}</div>
+    case 'night': return `<div class="q-label">ロウソク1本くらいの明るさにします</div><div class="chiprow">${chips([['照明を落とした', '照明を落とした'], ['スマホを離した', 'スマホを離した'], ['両方やった', '照明を落とした。スマホを離した']])}</div>
       <div class="inline-form"><input class="in num" id="qScreen" type="number" inputmode="decimal" step="0.5" placeholder="スクリーンタイム"><span class="unit">時間</span><button type="button" class="btn" data-act="q-screen">記録</button></div>`;
     case 'sleep': {
       const bed = LS('bed') || '00:00'; const wake = LS('wake') || '07:00';
@@ -1420,7 +1420,7 @@ function quickHtml(id) {
       return `<div class="q-label">つくったものを押す（食事も一緒に記録されます）</div><div class="chiprow">${recs.map((r) => `<button type="button" class="chip big" data-cooked="${r.id}">${esc(r.name)}</button>`).join('')}<button type="button" class="chip big" data-send="自炊した">自炊した（名前なし）</button><button type="button" class="chip ghost" data-go="recipes">レシピ帳を開く</button></div>`;
     }
     case 'money': return `<div class="inline-form"><input class="in" id="qWhat" placeholder="何に"><input class="in num" id="qYen" type="number" inputmode="numeric" placeholder="円"><button type="button" class="btn gold" data-act="q-money">記録</button></div><div class="chiprow">${chips([['今日は支出なし', '支出なし']])}</div>`;
-    case 'diary': return `<div class="q-label">ひとこと残す。じっくり書くなら内省へ</div><div class="inline-form"><input class="in big" id="qNote" placeholder="気づいたこと" enterkeyhint="done"><button type="button" class="btn gold" data-act="q-note">記録</button></div><div class="chiprow"><button type="button" class="chip ghost" data-go="reflect">今夜の内省をひらく</button></div>`;
+    case 'diary': return `<div class="q-label">ひとこと書けます。長く書くときは内省を使ってください</div><div class="inline-form"><input class="in big" id="qNote" placeholder="気づいたこと" enterkeyhint="done"><button type="button" class="btn gold" data-act="q-note">記録</button></div><div class="chiprow"><button type="button" class="chip ghost" data-go="reflect">今夜の内省をひらく</button></div>`;
     default: return '';
   }
 }
@@ -1431,9 +1431,9 @@ function renderSheet() {
   $('#cats').innerHTML = CATS.map((c) => `<button type="button" class="cat ${sheetCat === c.id ? 'on' : ''} ${done[c.id] ? 'done' : ''}" data-pick="${c.id}">${tileHtml(c.id, c.color)}<span>${c.name}</span></button>`).join('');
   $('#cats').classList.toggle('compact', !!cat);
   $('#quick').innerHTML = cat ? quickHtml(cat.id) : '';
-  const hp = $('#helper'); hp.innerHTML = cat ? cat.help : '決まった書き方でなくても大丈夫。1行に1つ、まとめて書けます。';
+  const hp = $('#helper'); hp.innerHTML = cat ? cat.help : '決まった書き方でなくても構いません。1行に1つずつ、まとめて書けます。';
   const n = state.ai.pending;
-  $('#aiHint').textContent = n ? `相棒が ${n} 件を確認中` : (state.ai.lastError ? '確認に失敗（記録は残っています）' : '');
+  $('#aiHint').textContent = n ? `${n} 件を確認中` : (state.ai.lastError ? '確認に失敗（記録は残っています）' : '');
 }
 function pickCat(id) {
   if (id === 'photo') { closeSheet(); $('#photoInput').click(); return; }
@@ -1539,7 +1539,7 @@ document.addEventListener('click', async (ev) => {
     }
     if (ds.rtag !== undefined) { recipeTag = ds.rtag; return renderRecipes(); }
     if (ds.recipe) { closeOverlay(); if (page !== 'recipes') switchTab('recipes'); return openRecipe(ds.recipe); }
-    // やること・心に留めること
+    // やること・メモ
     if (act === 'nt-save') { const title = val('#ntTitle'); if (!title) return $('#ntTitle').focus(); toast('足しました', '✓'); return apply(await api('/api/task', { method: 'POST', body: { title, due: $('#ntDue').value || null, priority: 'mid', tag: '', status: 'todo', date: viewDate } }), false); }
     if (ds.taskToggle) { if (ds.to === 'done') { toast('おつかれさま', '✓'); note(3); } return apply(await api('/api/task', { method: 'POST', body: { id: ds.taskToggle, patch: { status: ds.to }, date: viewDate } }), false); }
     if (ds.taskDel) { if (!confirm('消しますか？')) return; return apply(await api('/api/task', { method: 'DELETE', body: { id: ds.taskDel, date: viewDate } }), false); }
@@ -1562,7 +1562,7 @@ document.addEventListener('click', async (ev) => {
     if (act === 'sound') { sound = !sound; localStorage.setItem('lq-sound', sound ? 'on' : 'off'); sfx('xp'); return openHelp(); }
     if (act === 'help') { closeOverlay(); return openHelp(); }
     if (act === 'help-close') { $('#helpLayer').hidden = true; return; }
-    if (act === 'advice') { toast('相棒が考えています', '案'); return apply(await api('/api/advice', { method: 'POST', body: {} }), true); }
+    if (act === 'advice') { toast('提案を作っています', '案'); return apply(await api('/api/advice', { method: 'POST', body: {} }), true); }
     if (act === 'morning') { toast('今日の作戦を立てています', '朝'); return apply(await api('/api/morning', { method: 'POST', body: { date: viewDate } }), true); }
     if (ds.next) {
       if (ds.next === 'chest') return openChest();
@@ -1587,7 +1587,7 @@ document.addEventListener('click', async (ev) => {
     if (act === 'game') { pendingGame && closeGame(); $('#gameLayer').hidden = false; return openGame(); }
     if (act === 'game-quit') return closeGame();
     if (act === 'viewer-close') return closeViewer();
-    if (act === 'cap-save') { const r = await api('/api/photo', { method: 'PATCH', body: { date: viewDate, id: ds.id, caption: $('#capInput').value } }); closeViewer(); toast('思い出を残しました', '写'); return apply(r, true); }
+    if (act === 'cap-save') { const r = await api('/api/photo', { method: 'PATCH', body: { date: viewDate, id: ds.id, caption: $('#capInput').value } }); closeViewer(); toast('写真を保存しました', '写'); return apply(r, true); }
     if (act === 'photo-del') { if (!confirm('この写真を消しますか？')) return; const r = await api('/api/photo', { method: 'DELETE', body: { date: viewDate, id: ds.id } }); closeViewer(); return apply(r, false); }
     if (act === 'viewer-go') { closeViewer(); switchTab('today'); return load(ds.date); }
     if (ds.album) return openViewer(ds.album, ds.id);
@@ -1604,7 +1604,7 @@ async function uploadPhotos(files) {
   if (files.length === 1) return uploadPhoto(files[0]);
   let ok = 0;
   for (let i = 0; i < files.length; i += 1) { toast(`写真を保存しています ${i + 1} / ${files.length}`, '写'); if (await uploadPhoto(files[i], true)) ok += 1; }
-  toast(ok === files.length ? `${ok}枚 残しました` : `${ok}枚 残しました（${files.length - ok}枚は失敗）`, '写');
+  toast(ok === files.length ? `${ok}枚 保存しました` : `${ok}枚 保存しました（${files.length - ok}枚は失敗）`, '写');
 }
 $('#photoInput').addEventListener('change', (e) => { const fs = [...(e.target.files || [])].slice(0, 20); e.target.value = ''; if (fs.length) { closeSheet(); uploadPhotos(fs); } });
 $('#logForm').addEventListener('submit', (e) => { e.preventDefault(); if ($('#freeBox').open) submitLog($('#logText').value); });
