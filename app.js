@@ -1740,7 +1740,7 @@ function note(i) {
 
 // BGM：風はいつも。昼は小川と鳥、夜は虫と焚き火
 function bgmStart() {
-  if (bgmOn || !bgm || document.hidden) return; const a = audio(); bgmOn = true; const ph = phaseNow();
+  if (bgmOn || !bgm || document.hidden) return; const a = audio(); if (a.state !== 'running') return; bgmOn = true; const ph = phaseNow();
   const loop = (type, freq, q, vol, lfoHz, lfoDepth) => {
     const s = a.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const f = a.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; const g = a.createGain(); g.gain.value = vol;
     const l = a.createOscillator(); l.frequency.value = lfoHz; const lg = a.createGain(); lg.gain.value = lfoDepth; l.connect(lg).connect(f.frequency);
@@ -1773,8 +1773,21 @@ function bgmStop() {
 }
 function renderBgmBtn() { const b = $('#bgmBtn'); if (b) { b.classList.toggle('off', !bgm); b.setAttribute('aria-label', bgm ? '自然の音を止める' : '自然の音を流す'); } }
 // ブラウザの決まりで、音は最初に画面を触ったあとから鳴る
-document.addEventListener('pointerdown', () => { if (bgm) bgmStart(); }, { capture: true, passive: true });
-document.addEventListener('visibilitychange', () => { if (document.hidden) bgmStop(); });
+// iPhone は消音スイッチが入っていると画面の音が鳴らない。「再生」の扱いにして、スイッチに関係なく流す
+var keepAlive = null;
+function unlockAudio() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* 古い端末 */ }
+  if (!keepAlive) { keepAlive = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='); keepAlive.loop = true; keepAlive.setAttribute('playsinline', ''); }
+  keepAlive.play().catch(() => {});
+}
+const wake = () => { if (!bgm || document.hidden) return; unlockAudio(); const a = audio(); if (a.state === 'running') bgmStart(); else a.resume().then(() => bgmStart()).catch(() => {}); };
+['pointerdown', 'touchend', 'keydown', 'click'].forEach((ev) => document.addEventListener(ev, wake, { capture: true, passive: true }));
+// 画面を離れたら止め、戻ったらすぐ流し直す
+document.addEventListener('visibilitychange', () => { if (document.hidden) bgmStop(); else wake(); });
+window.addEventListener('pageshow', wake); window.addEventListener('focus', wake);
+// 音が途切れていたら流し直す
+setInterval(() => { if (bgm && !document.hidden && actx && actx.state === 'running' && !bgmOn) bgmStart(); else if (bgm && !document.hidden && actx && actx.state !== 'running') actx.resume().catch(() => {}); }, 4000);
+wake();
 document.addEventListener('click', (e) => {
   const t = e.target.closest('button, [data-go], [data-act], [data-send], [data-pick], [data-cat], summary, .quest'); if (!t) return;
   if (t.closest('#bgmBtn')) { bgm = !bgm; localStorage.setItem('lq-bgm', bgm ? 'on' : 'off'); if (bgm) bgmStart(); else bgmStop(); renderBgmBtn(); toast(bgm ? '自然の音を流します' : '自然の音を止めました', '音'); return; }
