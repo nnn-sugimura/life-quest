@@ -165,7 +165,7 @@ function render() {
   keepInputs = false;
   renderTop();
   renderNav();
-  if (page === 'today') { renderHero(); vitalFx(); renderNext(); renderQuests(); renderMain(); renderTaskPanel(); renderCoach(); renderFood(); renderEntries(); renderTodayPhoto(); renderMemo(); }
+  if (page === 'today') { renderHero(); vitalFx(); streakFx(); renderNext(); renderQuests(); renderMain(); renderTaskPanel(); renderCoach(); renderFood(); renderEntries(); renderTodayPhoto(); renderMemo(); }
   if (page === 'reflect') renderDaily();
   if (page === 'me') renderMe();
   if (page === 'journal') renderJournal();
@@ -211,6 +211,56 @@ const STAGES = [[1, '芽'], [3, '若木'], [6, '木'], [10, '大きな木'], [15
 const stageOf = (lv) => STAGES.reduce((a, [n, t]) => (lv >= n ? t : a), '芽');
 const nextStage = (lv) => STAGES.find(([n]) => n > lv) || null;
 let sceneN = 0;
+// 連続記録：1日に1つでもミッションをやれば続く。7日続くごとに休み札が1枚たまり（2枚まで）、休んだ日に自動で使う
+const dkey = (d) => d.toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });
+function streak() {
+  const act = new Map((state.timeline || []).map((x) => [x.date, x])); const dates = [...act.keys()].sort();
+  let n = 0; let freeze = 0; let lost = 0; let best = 0; const used = [];
+  if (dates.length) {
+    const d = new Date(`${dates[0]}T12:00:00+09:00`);
+    for (let k = dkey(d); k <= state.today; d.setDate(d.getDate() + 1), k = dkey(d)) {
+      const on = (act.get(k)?.doneCount || 0) >= 1;
+      if (on) { n += 1; lost = 0; if (n % 7 === 0) freeze = Math.min(2, freeze + 1); best = Math.max(best, n); }
+      else if (k === state.today) { /* 今日はまだこれから */ }
+      else if (n > 0 && freeze > 0) { freeze -= 1; used.push(k); }
+      else { if (n > 0) lost = n; n = 0; }
+    }
+  }
+  const todayDone = (act.get(state.today)?.doneCount || 0) >= 1;
+  const week = []; const t = new Date(`${state.today}T12:00:00+09:00`); t.setDate(t.getDate() - ((t.getDay() + 6) % 7));
+  for (let i = 0; i < 7; i += 1, t.setDate(t.getDate() + 1)) { const k = dkey(t); week.push({ k, wd: WD[t.getDay()], on: (act.get(k)?.doneCount || 0) >= 1, rest: used.includes(k), today: k === state.today, future: k > state.today }); }
+  return { n, freeze, lost, best, todayDone, week };
+}
+const FLAME = '<svg class="flame-ic" viewBox="0 0 24 24"><path d="M12 2c1 4 5 5.500 5 10.500a5 5 0 01-10 0c0-2 1-3.500 2-4.500 0 2 1 3 2 3 0-3-1-5 1-9z"/></svg>';
+const MILESTONES = [3, 7, 14, 30, 50, 100, 200, 365];
+// その日の最初の1つをやったときに、連続記録を画面いっぱいに見せる
+var lastStreakDone = null;
+function streakFx() {
+  const st = streak(); const was = lastStreakDone; lastStreakDone = st.todayDone;
+  if (was !== false || !st.todayDone || viewDate !== state.today) return;
+  const big = MILESTONES.includes(st.n);
+  const el = document.createElement('div'); el.className = `streak-fx ${big ? 'big' : ''}`;
+  el.innerHTML = `${big ? `<div class="stars">${Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 37) % 100}%;top:${(i * 23) % 60}%;animation-delay:${(i * 0.17).toFixed(2)}s"></i>`).join('')}</div>` : ''}
+    <div class="streak-box">${FLAME}<div class="streak-n">${st.n}</div><div class="streak-t">${st.n === 1 ? '1日目' : `${st.n}日連続`}</div>
+    <div class="streak-week">${st.week.map((w) => `<span class="${w.on ? 'on' : w.rest ? 'rest' : ''} ${w.today ? 'today' : ''}"><i></i><b>${w.wd}</b></span>`).join('')}</div>
+    <p>${big ? `${st.n}日つづきました。` : ''}${st.freeze ? `休み札 ${st.freeze}枚` : `あと${7 - (st.n % 7)}日で休み札が1枚たまります`}</p>
+    <button class="btn gold now-go" data-act="streak-ok"><span>つづける</span></button></div>`;
+  document.body.append(el); sfx(big ? 'level' : 'done');
+  el.addEventListener('click', (e) => { if (e.target.closest('[data-act="streak-ok"]')) el.remove(); });
+}
+// やり終えたときの、短いひとこと
+const SAY = ['よし', 'できた', 'いい感じ', 'ひとつ進んだ', 'この調子'];
+function say(text) { const sc = $('#hero .scene-wrap'); if (!sc) return; sc.querySelector('.say')?.remove(); const b = document.createElement('div'); b.className = 'say'; b.textContent = text; sc.append(b); setTimeout(() => b.remove(), 2400); }
+// 森：ミッションをやった日に木が1本立つ。たくさんやった日ほど大きく、パーフェクトの日は花が咲く
+function forestHtml() {
+  const by = new Map((state.timeline || []).map((x) => [x.date, x])); const cells = []; const t = new Date(`${state.today}T12:00:00+09:00`); t.setDate(t.getDate() - 34 - ((t.getDay() + 6) % 7) + 6 - 6);
+  const start = new Date(`${state.today}T12:00:00+09:00`); start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - 28);
+  let count = 0;
+  for (let i = 0; i < 35; i += 1) { const d = new Date(start); d.setDate(start.getDate() + i); const k = dkey(d); const x = by.get(k); const n = x?.doneCount || 0; const fut = k > state.today;
+    if (n) count += 1; const h = 8 + n * 2.2; const r = 4 + n * 1.1;
+    cells.push(`<span class="ft ${k === state.today ? 'today' : ''} ${fut ? 'fut' : ''}" title="${k}">${n ? `<svg viewBox="0 0 32 36"><path d="M16 34V${(34 - h).toFixed(1)}" stroke="#6b4f3a" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="${(34 - h - r * 0.5).toFixed(1)}" r="${r.toFixed(1)}" fill="${x.perfect ? '#86d9a6' : '#4d9a6b'}"/><circle cx="${(16 - r * 0.5).toFixed(1)}" cy="${(34 - h).toFixed(1)}" r="${(r * 0.7).toFixed(1)}" fill="#3a8259"/>${x.perfect ? `<circle cx="${(16 + r * 0.4).toFixed(1)}" cy="${(34 - h - r * 0.8).toFixed(1)}" r="1.8" fill="#fff0c2"/><circle cx="${(16 - r * 0.5).toFixed(1)}" cy="${(34 - h - r * 0.3).toFixed(1)}" r="1.5" fill="#ffc9d6"/>` : ''}</svg>` : '<i></i>'}</span>`); }
+  return { html: `<div class="forest">${cells.join('')}</div>`, count };
+}
 // 元気ゲージ（0〜100）。クエストをクリアすると上がり、放っておくと下がる。日ごとの集計から毎回計算するので端末が違っても同じ値になる
 //   毎朝 −10 / クエスト1つ +3 / パーフェクト +6 / 運動なしの日 −5 / 外食1回 −4 / 記録のない日 −12
 function vital() {
@@ -226,12 +276,12 @@ function vital() {
     return w;
   };
   for (const x of tl) {
-    if (prev) { const gap = Math.round((at(x.date) - at(prev)) / day) - 1; if (gap > 0) g = cl(g - 12 * gap); }
+    if (prev) { const gap = Math.round((at(x.date) - at(prev)) / day) - 1; if (gap > 0) g = cl(g - Math.min(24, 12 * gap)); }
     const isToday = x.date === state.today; const w = step(x, isToday);
     if (isToday) { before = g; why = w; }
     g = cl(g + w.reduce((a, b) => a + b[1], 0)); prev = x.date;
   }
-  if (prev !== state.today) { const gap = prev ? Math.round((at(state.today) - at(prev)) / day) - 1 : 0; if (gap > 0) g = cl(g - 12 * gap); before = g; why = [['朝の目減り', -10]]; if (gap > 0) why.unshift([`記録のない日 ${gap}日`, -12 * gap]); g = cl(g - 10); }
+  if (prev !== state.today) { const gap = prev ? Math.round((at(state.today) - at(prev)) / day) - 1 : 0; if (gap > 0) g = cl(g - Math.min(24, 12 * gap)); before = g; why = [['朝の目減り', -10]]; if (gap > 0) why.unshift([`記録のない日 ${gap}日`, -Math.min(24, 12 * gap)]); g = cl(g - 10); }
   const mood = g >= 75 ? '絶好調' : g >= 50 ? '元気' : g >= 25 ? 'ちょっと元気がない' : 'ぐったり';
   return { g, diff: g - before, why, mood };
 }
@@ -366,7 +416,7 @@ function renderHero() {
   const parts = (d.energyParts || []).filter((p) => p.v != null);
   const v = voice();
   $('#hero').innerHTML = `<div class="scene-wrap"><button class="scene" data-go="me" aria-label="自分の木を見る">${sceneSvg()}</button>
-      <div class="scene-top">${faceHtml('sm')}<span class="hello"><i>${esc(ch.name)}・${insights().days}日目</i>${isToday ? `${hello}、${esc(ch.name)}` : `${fmtDate(viewDate)}の記録`}</span><span class="lv">Lv <b id="lvNum">${ch.level}</b>・${stageOf(ch.level)}</span></div>
+      <div class="scene-top">${faceHtml('sm')}<span class="hello"><i>${esc(ch.name)}・${insights().days}日目</i>${isToday ? `${hello}、${esc(ch.name)}` : `${fmtDate(viewDate)}の記録`}</span>${(() => { const st = streak(); return `<span class="lv streak-pill ${st.todayDone ? 'on' : ''}">${FLAME}<b id="lvNum">${st.n}</b>日${st.freeze ? `<em>休み札 ${st.freeze}</em>` : ''}</span>`; })()}</div>
       <button class="e-read" data-cat="sleep" aria-label="睡眠と体感を記録"><b id="energyNum" class="${e == null ? 'none' : e >= 80 ? 'hi' : ''}">${e ?? '?'}</b><span><i>今日のエネルギー</i><em>${e == null ? '睡眠と体感を入れると出ます' : e >= 80 ? 'ハイエネルギー' : `80まで あと${80 - e}`}</em></span></button>
       ${(d.photos || []).length ? `<span class="polaroid"><img data-src="${photoUrl(viewDate, d.photos[0].id)}" alt="" data-view="${d.photos[0].id}"></span>` : (isToday ? `<button class="polaroid empty" data-act="photo" aria-label="今日の一枚を残す">${CAM}<i>今日の一枚</i></button>` : '')}
     </div>
@@ -384,7 +434,7 @@ function vitalFx() {
   if (bar && lastVital != null && vt.g !== lastVital && viewDate === state.today) {
     const from = lastVital; bar.style.transition = 'none'; bar.style.width = `${from}%`;
     requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.transition = ''; bar.style.width = `${vt.g}%`; }));
-    if (vt.g > from) { num.classList.add('bump'); const pop = document.createElement('span'); pop.className = 'vital-pop'; pop.textContent = `+${vt.g - from}`; $('.vital-h').append(pop); setTimeout(() => pop.remove(), 1400); $('.me-fig')?.classList.add('joy'); }
+    if (vt.g > from) { say(SAY[Math.floor(Math.random() * SAY.length)]); num.classList.add('bump'); const pop = document.createElement('span'); pop.className = 'vital-pop'; pop.textContent = `+${vt.g - from}`; $('.vital-h').append(pop); setTimeout(() => pop.remove(), 1400); $('.me-fig')?.classList.add('joy'); }
   }
   lastVital = vt.g;
 }
@@ -414,7 +464,9 @@ function renderNext() {
   let rest = list.filter((x) => !skipped.has(x.cat)); if (!rest.length && list.length) { skipped.clear(); rest = list; }
   const p = rest[0];
   const dots = `<span class="now-dots">${d.dailies.map((x) => `<i class="${x.done ? 'on' : ''}"></i>`).join('')}</span>`;
-  const head = `<div class="now-k">ミッション ${d.doneCount} / ${d.dailies.length}${dots}</div>`;
+  const block = h < 4 ? '夜' : h < 11 ? '朝' : h < 17 ? '昼' : '夜'; const stk = streak();
+  const back = !stk.todayDone && stk.n === 0 && stk.lost > 0 ? '<div class="now-back">おかえりなさい</div>' : '';
+  const head = `<div class="now-k">${block} ${d.doneCount} / ${d.dailies.length}${dots}</div>${back}`;
   if (!p) { el.innerHTML = `${head}<div class="now-t">今日のミッションは全部終わりました</div><div class="now-s">おつかれさまでした</div>`; return; }
   const quest = d.dailies.some((x) => (QUEST_CAT[x.id] || x.id) === p.cat && !x.done);
   el.innerHTML = `${head}<div class="now-ic">${tileHtml(p.cat === 'chest' ? 'main' : p.cat, p.color)}</div><div class="now-t">${esc(p.t)}</div><div class="now-s">${esc(p.s)}</div>
@@ -1350,6 +1402,7 @@ function renderMe() {
     <article class="card tree-card"><button class="big-tree scene" data-act="tree" aria-label="木をつつく">${sceneSvg()}</button><div id="leafWord" class="leaf-word" hidden></div>
       <div class="tree-meta">${faceHtml('lg')}<div class="protag">主人公</div><div class="pname">${esc(ch.name)}</div><div class="lvl">Lv <b>${ch.level}</b><span>${stageOf(ch.level)}・${ins.days}日目</span></div><div class="sub">${ns ? `Lv ${ns[0]} で「${ns[1]}」に育つ` : 'いちばん大きく育ちました'}・あと ${near.left} XP（${esc(state.stats[near.k].name)}）で次のレベル</div></div>
       <div class="legend"><span>金のマフラーの人があなた。元気が減ると座り、なくなると倒れる</span><span>木はレベルで育つ</span><span>葉は今日のクエストで茂る</span><span>蛍は今日クリアした数</span><span>花はパーフェクトの日</span><span>空の光は今日のエネルギー</span></div>
+      ${(() => { const st = streak(); const f = forestHtml(); return `<div class="me-streak"><span>${FLAME}<b>${st.n}</b>日連続</span><span>最長 <b>${st.best}</b>日</span><span>休み札 <b>${st.freeze}</b>枚</span></div><div class="forest-h">森<i>ミッションをやった日に木が1本立ちます</i></div>${f.html}`; })()}
       <div class="mstats">${STAT_KEYS.map((k) => { const s = state.stats[k]; return `<div class="mstat"><div class="stat-name"><i style="background:${STAT_COLOR[k]}"></i>${esc(s.name)}<b>Lv ${s.lv}</b><span>${s.cur} / ${s.next}</span></div><div class="thin"><i style="width:${pct(s.cur / s.next)};background:${STAT_COLOR[k]}"></i></div></div>`; }).join('')}</div>
       <button class="link-btn me-more" data-act="me-more">${meOpen ? '閉じる' : 'これまでの記録と傾向を見る'}</button></article>
     <article class="card"><div class="card-head"><h2>これまでの記録</h2><span class="sub">累計 ${ch.totalXp.toLocaleString()} XP</span></div>
@@ -1476,8 +1529,9 @@ function quickHtml(id) {
     case 'food': {
       const def = h < 10 ? '朝' : h < 15 ? '昼' : h < 18 ? '間食' : '夜'; const meal = LS('meal-tmp') || def;
       return `<div class="seg meal">${['朝', '昼', '夜', '間食'].map((x) => `<button type="button" class="${x === meal ? 'on' : ''}" data-act="q-meal" data-meal="${x}">${x}</button>`).join('')}</div>
-        <div class="inline-form"><input class="in big" id="qFood" placeholder="卵2個 納豆1パック ご飯150g" enterkeyhint="done"><button type="button" class="btn gold" data-act="q-food">記録</button></div>
-        <label class="sub check"><input type="checkbox" id="qCooked"> 自分で作った（自炊もクリア）</label>
+        ${products.length ? `<div class="prods">${products.map((p) => `<button type="button" class="prod" data-act="q-prod" data-name="${esc(p.name)}" data-g="${p.unit || 100}"><b>${esc(p.label || p.name)}</b><span>${Math.round(p.kcal * (p.unit || 100) / 100)} kcal・たんぱく質 ${Math.round(p.p * (p.unit || 100) / 10) / 10}g</span></button>`).join('')}</div>` : ''}
+        <details class="free-food" ${products.length ? '' : 'open'}><summary>書いて入れる</summary><div class="inline-form"><input class="in big" id="qFood" placeholder="卵2個 納豆1パック ご飯150g" enterkeyhint="done"><button type="button" class="btn gold" data-act="q-food">記録</button></div>
+        <label class="sub check"><input type="checkbox" id="qCooked"> 自分で作った（自炊もクリア）</label></details>
         ${state.presets.length ? `<div class="q-label">いつもの</div><div class="chiprow">${state.presets.map((p) => `<button type="button" class="chip big" data-send="${esc(p)}">${esc(p)}</button>`).join('')}</div>` : ''}`;
     }
     case 'cook': {
@@ -1584,6 +1638,7 @@ document.addEventListener('click', async (ev) => {
     if (act === 'q-screen') { const n = val('#qScreen'); if (!n) return $('#qScreen').focus(); return submitLog(`スクリーンタイム ${n}時間`); }
     if (act === 'q-feel') { const bed = val('#qBed'); const wake = val('#qWake'); if (bed && wake) { LS('bed', bed); LS('wake', wake); return submitLog(`寝た ${bed.replace(/^0/, '')} 起きた ${wake.replace(/^0/, '')} エネルギー${ds.n}`); } return submitLog(`エネルギー${ds.n}`); }
     if (act === 'q-meal') { LS('meal-tmp', ds.meal); const keep = val('#qFood'); renderSheet(); $('#qFood').value = keep; return; }
+    if (act === 'q-prod') { const meal = document.querySelector('.seg.meal .on')?.dataset.meal || '昼'; return submitLog(`${meal} ${ds.name}${ds.g}g`); }
     if (act === 'q-food') { const f = val('#qFood'); if (!f) return $('#qFood').focus(); const meal = document.querySelector('.seg.meal .on')?.dataset.meal || '昼'; return submitLog(`${$('#qCooked').checked ? '自炊 ' : ''}${meal} ${f}`); }
     if (act === 'q-money') { const y = val('#qYen'); if (!y) return $('#qYen').focus(); return submitLog(`${val('#qWhat') || '支出'} ${y}円`); }
     if (act === 'q-note') { const n = val('#qNote'); if (!n) return $('#qNote').focus(); return submitLog(`気づき: ${n}`); }
@@ -1720,11 +1775,15 @@ document.addEventListener('click', (e) => { const v = e.target.closest('.vital')
 function howto(force) {
   if (!force && localStorage.getItem('lq-howto') === '1') return;
   const el = document.createElement('div'); el.className = 'howto';
-  el.innerHTML = `<div class="howto-box"><h2>遊び方</h2><ol><li><b>1</b><span>画面に出たミッションを1つやる</span></li><li><b>2</b><span>金色のボタンを押す</span></li><li><b>3</b><span>元気が上がって、キャラが育つ</span></li></ol><p class="sub">放っておくと元気は下がります。出てくるのは、いつも1つだけです</p><button class="btn gold now-go" data-act="howto-ok"><span>はじめる</span></button></div>`;
+  el.innerHTML = `<div class="howto-box"><h2>遊び方</h2><ol><li><b>1</b><span>画面に出たミッションを1つやる</span></li><li><b>2</b><span>金色のボタンを押す</span></li><li><b>3</b><span>元気が上がって、キャラが育つ</span></li></ol><button class="btn gold now-go" data-act="howto-ok"><span>はじめる</span></button></div>`;
   document.body.append(el);
   el.addEventListener('click', (e) => { if (e.target.closest('[data-act="howto-ok"]')) { localStorage.setItem('lq-howto', '1'); el.remove(); } });
 }
 setTimeout(() => howto(false), 1200);
+
+// 食べる製品の一覧（seed/foods.json の product: true）。食事の画面で押すだけで記録できる
+var products = [];
+fetch(new URL('seed/foods.json', location.href)).then((r) => r.json()).then((d) => { products = (d.foods || []).filter((f) => f.product); }).catch(() => {});
 
 // ── 音：自然音のBGMと、押したときの音。音源ファイルは使わず、その場で鳴らす ──
 var bgm = localStorage.getItem('lq-bgm') !== 'off';
