@@ -382,7 +382,7 @@ details.fold summary { font-family: var(--round); font-weight: 800; cursor: poin
 .tag { font-size: 11px; color: var(--ink-2); background: var(--card-3); border-radius: 999px; padding: 1px 8px; }
 
 /* 広い画面：メニューは左 */
-@media (min-width: 960px) {
+@media (min-width: 99999px) {
   body { padding: 0 0 40px var(--nav-w); font-size: 14px; }
   .only-m { display: none; }
   .top { padding: 14px 28px 10px; }
@@ -408,7 +408,7 @@ details.fold summary { font-family: var(--round); font-weight: 800; cursor: poin
   .overlay { padding-top: 12vh; padding-left: var(--nav-w); } .overlay[data-mode="menu"] { place-items: start center; padding-top: 12vh; } .menu-box { border-radius: 22px; }
   .btn:hover, .chip:hover { filter: brightness(1.12); }
 }
-@media (max-width: 959px) {
+@media (max-width: 99998px) {
   [data-page="today"] .col { display: contents; }
   #entriesPanel { order: 2; } #photoCard, #memoCard { order: 3; }
   .submit-row { position: sticky; bottom: calc(80px + var(--safe-b)); background: var(--card); padding: 10px 0 4px; margin-bottom: -6px; }
@@ -499,7 +499,7 @@ body { background:
 .lvl { font-size: 14px; } .lvl b { font-size: 22px; } .lvl span { color: var(--ink-2); }
 .legend { gap: 4px 12px; } .legend span::before { content: "・"; }
 .purpose { font-size: 15px; letter-spacing: .2em; color: var(--sun); }
-@media (min-width: 960px) { .scene { height: 400px; } .big-tree.scene { height: 440px; } .nav { background: rgba(7, 12, 11, .9); } .e-read b { font-size: 84px; } .polaroid { width: 96px; } }
+@media (min-width: 99999px) { .scene { height: 400px; } .big-tree.scene { height: 440px; } .nav { background: rgba(7, 12, 11, .9); } .e-read b { font-size: 84px; } .polaroid { width: 96px; } }
 
 .scenery circle, .scenery ellipse, .scenery rect { stroke: none; }
 
@@ -538,11 +538,11 @@ img.av { object-fit: cover; }
 .more > summary::-webkit-details-marker { display: none; } .more > summary i { font-style: normal; font-size: 11px; color: var(--ink-3); }
 .more > summary span::after { content: " ＋"; } .more[open] > summary span::after { content: " −"; }
 .more-body { display: grid; gap: 14px; }
-@media (max-width: 959px) {
+@media (max-width: 99998px) {
   .nav { grid-template-columns: repeat(3, 1fr); } .nav [data-go="reflect"], .nav [data-go="quest"] { display: none; }
   .top [data-act="search"] { display: none; }
 }
-@media (min-width: 960px) { .more { max-width: 1040px; } .more-body { grid-template-columns: 1fr 1fr; align-items: start; } }
+@media (min-width: 99999px) { .more { max-width: 1040px; } .more-body { grid-template-columns: 1fr 1fr; align-items: start; } }
 
 /* 元気ゲージ */
 .vital { padding: 12px 16px 14px; }
@@ -563,6 +563,51 @@ img.av { object-fit: cover; }
 .tree-card .legend, .tree-card .tree-meta .sub { display: none; }
 #meView:not(.open) .card:not(.tree-card), #meView:not(.open) .know, #meView:not(.open) .body-link { display: none; }
 .me-more { display: block; margin: 14px auto 0; min-height: 44px; }
+
+/* 日記とアルバム */
+.journal { max-width: 560px; margin: 0 auto; display: grid; gap: 14px; }
+.j-tabs { justify-self: center; } .j-write { width: 100%; min-height: 52px; font-size: 16px; }
+.j-note { font-size: 12px; color: var(--ink-3); text-align: center; margin: -6px 0 0; }
+.j-month { font-family: var(--round); font-size: 15px; letter-spacing: .14em; color: var(--sun); margin: 14px 2px 4px; font-weight: 600; }
+.j-list { display: grid; gap: 10px; }
+.j-day { display: grid; grid-template-columns: 46px 1fr; gap: 12px; text-align: left; border: 0; background: var(--card); border-radius: 22px; padding: 14px; align-items: start; }
+.j-date { display: grid; justify-items: center; } .j-date b { font-family: var(--round); font-size: 28px; line-height: 1; font-weight: 500; } .j-date i { font-style: normal; font-size: 11px; color: var(--ink-3); margin-top: 3px; }
+.j-body { display: grid; gap: 8px; min-width: 0; } .j-body img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; }
+.j-body strong { font-family: var(--round); font-size: 17px; letter-spacing: .04em; font-weight: 600; }
+.j-text { font-size: 14px; line-height: 1.85; color: var(--ink-2); white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; } .j-text.dim { color: var(--ink-3); }
+.j-album { display: grid; gap: 6px; } .j-shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.j-shots button { position: relative; border: 0; padding: 0; background: var(--card-2); aspect-ratio: 1; border-radius: 8px; overflow: hidden; }
+.j-shots img { width: 100%; height: 100%; object-fit: cover; display: block; } .j-shots i { position: absolute; left: 6px; bottom: 4px; font-style: normal; font-size: 11px; color: #fff; text-shadow: 0 1px 4px #000; }
+.j-shots[data-n="1"] { grid-template-columns: 1fr; } .j-shots[data-n="1"] button { aspect-ratio: 4 / 3; } .j-shots[data-n="2"] { grid-template-columns: 1fr 1fr; }
+@media (max-width: 99998px) {
+  .nav { grid-template-columns: repeat(3, 1fr); }
+  .nav-fab { position: fixed; right: 16px; bottom: calc(86px + var(--safe-b)); margin: 0; z-index: 41; }
+  .submit-row { bottom: calc(80px + var(--safe-b)); padding-right: 70px; }
+}
+
+/* ── どの幅でも同じ1列。迷わない形にそろえる ── */
+#app, .top { max-width: 600px; margin-left: auto; margin-right: auto; }
+.nav { left: 50%; right: auto; transform: translateX(-50%); width: min(100%, 600px); }
+.nav-fab { right: max(16px, calc(50% - 284px)); }
+.sheet { left: 50%; right: auto; width: min(100%, 600px); transform: translate(-50%, 105%); } .sheet.open { transform: translate(-50%, 0); }
+.nav [data-go="reflect"], .nav [data-go="quest"] { display: none; }
+/* ミッションと報酬 */
+.now-k { display: flex; align-items: center; gap: 10px; letter-spacing: .12em; }
+.now-dots { display: inline-flex; gap: 5px; } .now-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, .16); } .now-dots i.on { background: #ffe89a; box-shadow: 0 0 8px rgba(255, 232, 154, .7); }
+.now-go { display: grid; gap: 0; line-height: 1.25; padding: 8px 16px; } .now-go small { font-size: 11.5px; letter-spacing: .08em; font-weight: 700; opacity: .75; }
+.vital-rule { font-size: 11.5px; color: var(--ink-3); margin-top: 8px; }
+.vital-n.bump { display: inline-block; animation: vbump .7s cubic-bezier(.34, 1.56, .64, 1); color: var(--leaf); }
+@keyframes vbump { 0% { transform: scale(1); } 35% { transform: scale(1.5); } 100% { transform: scale(1); } }
+.vital-h { position: relative; } .vital-pop { position: absolute; left: 86px; top: -2px; font-weight: 800; font-size: 18px; color: var(--leaf); animation: vpop 1.3s ease-out forwards; pointer-events: none; }
+@keyframes vpop { 0% { opacity: 0; transform: translateY(8px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-26px); } }
+.scenery .me-fig.joy { animation: joy .6s cubic-bezier(.34, 1.56, .64, 1) 2; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes joy { 50% { translate: 0 -9px; } }
+.howto { position: fixed; inset: 0; z-index: 80; background: rgba(4, 8, 7, .86); display: grid; place-items: center; padding: 24px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.howto-box { max-width: 360px; width: 100%; background: #101a17; border-radius: 28px; padding: 26px 22px 20px; display: grid; gap: 14px; text-align: center; }
+.howto h2 { font-family: var(--round); font-size: 21px; letter-spacing: .1em; margin: 0; }
+.howto ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; text-align: left; }
+.howto li { display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: center; font-size: 15px; line-height: 1.6; }
+.howto li b { width: 34px; height: 34px; border-radius: 50%; background: rgba(242, 198, 106, .18); color: var(--sun); display: grid; place-items: center; font-family: var(--round); font-size: 17px; }
 
 /* 写真・宝箱・ゲーム・ヘルプ */
 .viewer, .chest-layer, .game-layer, .help-layer { position: fixed; inset: 0; z-index: 66; }
