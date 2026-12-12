@@ -1072,7 +1072,7 @@ function renderNav() {
 
 function openHelp() {
   const L = $('#helpLayer'); L.hidden = false;
-  L.innerHTML = `<div class="help-box"><div class="card-head"><h2>LIFE QUEST の使い方</h2><div class="acts"><button class="btn sm" data-act="sound">効果音 ${sound ? 'ON' : 'OFF'}</button><button class="btn quiet sm" data-act="help-close">閉じる</button></div></div>
+  L.innerHTML = `<div class="help-box"><div class="card-head"><h2>LIFE QUEST の使い方</h2><div class="acts"><button class="btn sm" data-act="sound">効果音 ${sound ? 'ON' : 'OFF'}</button>${backend?.settings.token ? '<button class="btn sm" data-act="keylink">鍵つきリンクをコピー</button>' : ''}<button class="btn quiet sm" data-act="help-close">閉じる</button></div></div>
     <div class="help-steps">
       <div class="help-step"><span class="n">1</span><div><b>記録する</b><span>下の ＋（パソコンは左上の「記録する」）か、ホーム上の「食事」「体重」などのボタンを押す。項目を選ぶと書き方の見本が出ます。</span></div></div>
       <div class="help-step"><span class="n">2</span><div><b>クエストは自動でクリア</b><span>記録するとデイリークエストが自動で判定されます。デイリーの行を押すと、その項目の記録画面が開きます。</span></div></div>
@@ -1461,6 +1461,7 @@ document.addEventListener('click', async (ev) => {
     if (act === 'rp-rest') { const rest = !state.day.review?.rest; return apply(await api('/api/report', { method: 'POST', body: { date: viewDate, rest, submit: rest, hitokoto: '', values: [], text: '', tomorrow: '' } }), false); }
     if (act === 'wk-save') { toast('週の振り返りを保存しました', '日'); return apply(await api('/api/weekly', { method: 'POST', body: { week: t.dataset.week, good: $('#wkGood').value, bad: $('#wkBad').value, next: $('#wkNext').value, date: viewDate } }), false); }
     if (act === 'gr-save') { toast('成長レポートを保存しました', '日'); return apply(await api('/api/growth', { method: 'POST', body: { month: t.dataset.month, grew: $('#grGrew').value, stuck: $('#grStuck').value, next: $('#grNext').value, goal: $('#grGoal').value, date: viewDate } }), false); }
+    if (act === 'keylink') { try { await navigator.clipboard.writeText(backend.settings.link()); toast('鍵つきリンクをコピーしました。ブックマークに入れてください'); } catch { prompt('このリンクをブックマークしてください', backend.settings.link()); } return; }
     if (act === 'sound') { sound = !sound; localStorage.setItem('lq-sound', sound ? 'on' : 'off'); sfx('xp'); return openHelp(); }
     if (act === 'advice') { toast('今日の記録と予定を読んで、提案を考えています', '案'); return apply(await api('/api/advice', { method: 'POST', body: {} }), true); }
     if (t.dataset.catOpen) { openSheet(t.dataset.catOpen); if (t.dataset.fillOpen) { const ta = $('#logText'); ta.value = t.dataset.fillOpen; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); updatePreview(); } return; }

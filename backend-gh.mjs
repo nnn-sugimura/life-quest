@@ -25,7 +25,19 @@ export const settings = {
   get demo() { return localStorage.getItem('lq-demo') === '1' || new URLSearchParams(location.search).has('demo'); },
   save(token, repo) { localStorage.setItem(LS_TOKEN, token.trim()); if (repo) localStorage.setItem(LS_REPO, repo.trim()); },
   clear() { localStorage.removeItem(LS_TOKEN); },
+  // 鍵つきリンク（#k=...）。ブックマークしておけば、ブラウザがデータを消しても開くだけで戻る
+  link() { return `${location.origin}${location.pathname}#k=${encodeURIComponent(this.token)}`; },
 };
+
+// 鍵つきリンクで開いたら鍵を保存し、アドレス欄からは消す
+(() => {
+  const m = location.hash.match(/[#&]k=([^&]+)/);
+  if (m) {
+    localStorage.setItem(LS_TOKEN, decodeURIComponent(m[1]).trim());
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  navigator.storage?.persist?.().catch(() => {});
+})();
 
 // ── base64（日本語を壊さない）──
 const enc = (str) => { const b = new TextEncoder().encode(str); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
