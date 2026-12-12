@@ -1316,6 +1316,17 @@ async function celebrate(prev, next) {
 let bodyDay = null;
 let bodyData = null;
 let bodyLoading = false;
+function bodyLiveLine(fetched) {
+  const h = backend?.health || {};
+  if (backend?.settings.google) {
+    const at = h.liveAt ? h.liveAt.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) : '';
+    return `<p class="sub">今日と昨日は Google から直接取り込み${at ? `（${esc(at)}）` : ''}。開いている間は5分ごとに更新。${h.liveError ? `<b>取り込みに失敗: ${esc(h.liveError)}</b>` : ''}</p>`;
+  }
+  return `<p class="sub">最終取り込み ${esc(fetched)}（1日4回：6・12・18・24時）。<button class="btn sm" data-act="google-connect">Google とつないで常に最新にする</button></p>`;
+}
+// 体のデータを開いている間は5分ごとに取り直す
+setInterval(() => { if (page === 'body' && !document.hidden) loadBody(true); }, 300000);
+document.addEventListener('visibilitychange', () => { if (page === 'body' && !document.hidden) loadBody(); });
 async function loadBody(force = false) {
   if (!GH || !backend?.healthSummary || bodyLoading) return;
   bodyLoading = true;
@@ -1372,7 +1383,7 @@ function renderBody() {
       <button class="b-btn" data-bodynav="1" ${i >= days.length - 1 ? 'disabled' : ''} aria-label="次の日">›</button>
       <button class="b-btn b-reload" data-bodyreload>最新にする</button>
     </div>
-    <p class="sub">Fitbit Edge のデータ。最終取り込み ${esc(fetched)}（1日4回：6・12・18・24時）</p>
+    ${bodyLiveLine(fetched)}
     <div class="card"><div class="sec-head"><h3>心拍</h3><span class="sub">${hr ? `${hr.count.toLocaleString()}件・2秒ごと` : ''}</span></div>
       <div class="b-tiles">${tile('平均', hr?.avg, 'bpm')}${tile('最低', hr?.min, 'bpm')}${tile('最高', hr?.max, 'bpm')}</div>
       <div class="hr-wrap">${hrChart(d.hr5)}</div></div>
@@ -1393,6 +1404,7 @@ document.addEventListener('click', (ev) => {
 
 function switchTab(name) {
   page = name;
+  if (name === 'body') loadBody();
   document.querySelectorAll('.tab').forEach((s) => { s.hidden = s.dataset.tab !== name; });
   if (state) render();
   window.scrollTo({ top: 0 });
@@ -1461,6 +1473,7 @@ document.addEventListener('click', async (ev) => {
     if (act === 'rp-rest') { const rest = !state.day.review?.rest; return apply(await api('/api/report', { method: 'POST', body: { date: viewDate, rest, submit: rest, hitokoto: '', values: [], text: '', tomorrow: '' } }), false); }
     if (act === 'wk-save') { toast('週の振り返りを保存しました', '日'); return apply(await api('/api/weekly', { method: 'POST', body: { week: t.dataset.week, good: $('#wkGood').value, bad: $('#wkBad').value, next: $('#wkNext').value, date: viewDate } }), false); }
     if (act === 'gr-save') { toast('成長レポートを保存しました', '日'); return apply(await api('/api/growth', { method: 'POST', body: { month: t.dataset.month, grew: $('#grGrew').value, stuck: $('#grStuck').value, next: $('#grNext').value, goal: $('#grGoal').value, date: viewDate } }), false); }
+    if (act === 'google-connect') { const t = prompt('Google Health の鍵（ブォが渡した文字）を貼ってください'); if (!t) return; if (!backend.settings.saveGoogle(t)) { toast('鍵の形が違います'); return; } toast('Google とつなぎました'); return loadBody(true); }
     if (act === 'keylink') { try { await navigator.clipboard.writeText(backend.settings.link()); toast('鍵つきリンクをコピーしました。ブックマークに入れてください'); } catch { prompt('このリンクをブックマークしてください', backend.settings.link()); } return; }
     if (act === 'sound') { sound = !sound; localStorage.setItem('lq-sound', sound ? 'on' : 'off'); sfx('xp'); return openHelp(); }
     if (act === 'advice') { toast('今日の記録と予定を読んで、提案を考えています', '案'); return apply(await api('/api/advice', { method: 'POST', body: {} }), true); }

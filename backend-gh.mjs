@@ -8,6 +8,7 @@ const LS_TOKEN = 'lq-gh-token';
 const LS_REPO = 'lq-gh-repo';
 const LS_SNAP = 'lq-gh-snap';
 const LS_OPS = 'lq-gh-ops';
+const LS_GOOGLE = 'lq-google'; // Google Health の鍵（client_id・secret・refresh_token）。体のデータを画面から直接取りに行く
 const API = 'https://api.github.com';
 
 let seed = null;
@@ -26,7 +27,17 @@ export const settings = {
   save(token, repo) { localStorage.setItem(LS_TOKEN, token.trim()); if (repo) localStorage.setItem(LS_REPO, repo.trim()); },
   clear() { localStorage.removeItem(LS_TOKEN); },
   // 鍵つきリンク（#k=...）。ブックマークしておけば、ブラウザがデータを消しても開くだけで戻る
-  link() { return `${location.origin}${location.pathname}#k=${encodeURIComponent(this.token)}`; },
+  link() { const g = localStorage.getItem(LS_GOOGLE); return `${location.origin}${location.pathname}#k=${encodeURIComponent(this.token)}${g ? `&g=${encodeURIComponent(btoa(g))}` : ''}`; },
+  get google() { try { return JSON.parse(localStorage.getItem(LS_GOOGLE) || 'null'); } catch { return null; } },
+  // 貼られた文字（JSON そのまま、または base64）を受け取る
+  saveGoogle(text) {
+    const t = String(text || '').trim();
+    let o = null;
+    try { o = JSON.parse(t); } catch { try { o = JSON.parse(atob(t)); } catch { o = null; } }
+    if (!o?.id || !o?.secret || !o?.refresh) return false;
+    localStorage.setItem(LS_GOOGLE, JSON.stringify({ id: o.id, secret: o.secret, refresh: o.refresh }));
+    return true;
+  },
 };
 
 // 鍵つきリンクで開いたら鍵を保存し、アドレス欄からは消す
@@ -34,6 +45,8 @@ export const settings = {
   const m = location.hash.match(/[#&]k=([^&]+)/);
   if (m) {
     localStorage.setItem(LS_TOKEN, decodeURIComponent(m[1]).trim());
+    const g = location.hash.match(/[#&]g=([^&]+)/);
+    if (g) { try { settings.saveGoogle(atob(decodeURIComponent(g[1]))); } catch { /* 壊れたリンクは無視 */ } }
     history.replaceState(null, '', location.pathname + location.search);
   }
   navigator.storage?.persist?.().catch(() => {});
@@ -313,17 +326,37 @@ export async function photoObjectUrl(date, id) {
   return url;
 }
 
-// ── 体のデータ（Fitbit Edge → health/summary.json。GitHub Actions が1日4回書く）──
+// ── 体のデータ（Fitbit Edge）──
+// 1) GitHub Actions が1日4回書く health/summary.json（過去の日）
+// 2) Google Health の鍵があれば、今日と昨日はこの端末から Google に直接取りに行く（開くたびに最新）
 let healthCache = { at: 0, data: null };
+let liveCache = { at: 0, days: {} };
+let gAccess = null;
+export const health = { live: false, liveAt: null, liveError: null };
+async function liveDays(force) {
+  const c = settings.google;
+  if (!c) return {};
+  if (!force && Date.now() - liveCache.at < 120000) return liveCache.days;
+  const core = await import('./lib/health-core.mjs');
+  if (!gAccess || gAccess.expiresAt - Date.now() < 60000) gAccess = await core.accessToken(c);
+  const days = {};
+  for (const d of [core.jstDate(-1), core.jstDate(0)]) days[d] = (await core.fetchDay(gAccess.token, d)).summary;
+  liveCache = { at: Date.now(), days };
+  return days;
+}
 export async function healthSummary(force = false) {
   // お試しモードでは、手元に置いた見本（health-demo.json）があればそれを使う（公開側には置かない）
   if (settings.demo) { const r = await fetch(new URL('health-demo.json', import.meta.url)).catch(() => null); return r?.ok ? r.json() : null; }
-  if (!settings.token) return null;
-  if (!force && healthCache.data && Date.now() - healthCache.at < 120000) return healthCache.data;
-  const r = await gh('contents/health/summary.json', { headers: { Accept: 'application/vnd.github.raw' } });
-  if (!r.ok) return healthCache.data;
-  healthCache = { at: Date.now(), data: await r.json() };
-  return healthCache.data;
+  let base = healthCache.data;
+  if (settings.token && (force || !base || Date.now() - healthCache.at >= 120000)) {
+    const r = await gh('contents/health/summary.json', { headers: { Accept: 'application/vnd.github.raw' } }).catch(() => null);
+    if (r?.ok) { healthCache = { at: Date.now(), data: await r.json() }; base = healthCache.data; }
+  }
+  let live = {};
+  try { live = await liveDays(force); health.live = !!settings.google; health.liveAt = liveCache.at ? new Date(liveCache.at) : null; health.liveError = null; }
+  catch (e) { health.liveError = e.message; }
+  const out = { ...(base || {}), ...live };
+  return Object.keys(out).length ? out : null;
 }
 
 // ── 画面からの呼び出し（Macのサーバーと同じ形で返す）──
