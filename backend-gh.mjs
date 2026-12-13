@@ -154,6 +154,7 @@ function applyOp(files, op) {
       else if (op.action === 'del') m.tasks = m.tasks.filter((t) => t.id !== op.task.id);
       break;
     }
+    case 'metta': { const m = ensureMeta(files); m.metta ||= {}; const cur = m.metta[op.date] || {}; m.metta[op.date] = { ...cur, talk: op.talk, feels: op.feels, at: op.at }; break; }
     case 'ask': { const m = ensureMeta(files); m.chat ||= []; if (!m.chat.some((c) => c.id === op.id)) m.chat.push({ id: op.id, q: op.q, at: op.at }); m.chat = m.chat.slice(-30); break; }
     case 'memo': {
       const m = ensureMeta(files); m.memos ||= [];
@@ -207,6 +208,7 @@ function stateFor(view) {
   st.weekly = meta.weekly || {};
   st.reports = meta.reports || {};
   st.chat = meta.chat || [];
+  st.metta = meta.metta || {};
   st.growth = meta.growth || {};
   st.recipes = recipeStats(meta.recipes || [], days);
   // 未提出の日報（記録のある日のうち、直近14日で提出していない日。今日は含めない）
@@ -486,6 +488,7 @@ export async function handle(path, method = 'GET', body = {}) {
     push({ t: 'task', action: 'add', task: { id: newId(), title, status: body.status || 'todo', due: body.due || null, tag: body.tag || '', priority: body.priority || 'mid', createdAt: now() } });
     return stateFor(body.date);
   }
+  if (u.pathname === '/api/metta') { const talk = (Array.isArray(body.talk) ? body.talk : []).slice(0, 12).map((x) => ({ read: String(x.read || '').slice(0, 400), ask: String(x.ask || '').slice(0, 200), said: String(x.said || '').slice(0, 600), reply: String(x.reply || '').slice(0, 400) })); push({ t: 'metta', date: dateOf(body.date), talk, feels: (body.feels || []).slice(0, 12).map(String), at: now() }); return stateFor(body.date); }
   if (u.pathname === '/api/ask') { const q = String(body.text || '').trim().slice(0, 400); if (q) push({ t: 'ask', id: newId(), q, at: now() }); return stateFor(body.date); }
   if (u.pathname === '/api/memo') {
     if (body.action === 'add') { const text = String(body.text || '').trim(); if (text) push({ t: 'memo', action: 'add', memo: { id: newId(), text, done: false, at: now() } }); }

@@ -2156,72 +2156,115 @@ function editBar(title, text, fn) {
   document.body.append(el); const ta = $('#editTa'); ta.value = text; ta.focus();
 }
 
-// ── 慈悲の瞑想：その日の気持ちを言葉にして、小さいころの自分にかける言葉を声に出して読む ──
-// 毎日、気持ちに名前をつける習慣のためのもの。記録は「瞑想 N分 慈悲の瞑想」と「気持ち：…」の2件
-const FEELS = [
-  ['うれしい側', ['うれしい', 'ほっとした', '楽しい', 'ありがたい', '誇らしい', 'わくわく']],
-  ['不安', ['不安', '焦り', '心配', 'こわい']],
-  ['悲しい', ['悲しい', 'さみしい', 'むなしい', 'がっかり']],
-  ['怒り', ['イライラ', '悔しい', '腹が立つ', '納得できない']],
-  ['重い', ['疲れた', 'しんどい', 'モヤモヤ', '恥ずかしい', '申し訳ない']],
+// ── 慈悲の瞑想（対話）：小さいころの自分への言葉を声に出して読み、問いに自分の言葉で答える ──
+// ねらいは、毎日ポジティブな気持ちを言葉にする練習。言葉は夜と朝に AI が用意する（meta.metta[日付].turns）。無い日は下の3通りを順に使う。
+// 声は端末の音声認識で文字にし、答えには画面の中ですぐ返事をする。会話は保存し、AI が「返事の手紙」と翌日の言葉に生かす。
+const METTA_BASE = [
+  [['小さいころのぼくへ。今日も、ここに来たよ。息をひとつはいて、肩の力を少し抜こう。', '今、体はどんな感じ？'],
+   ['今日一日を、ゆっくり思い出してみる。大きな出来事でなくていい。あたたかい飲み物、外の空気、だれかの一言。そんな小さな場面でいい。', '今日、少しでも「よかった」と思えた場面はどこ？'],
+   ['その場面に、もう一度戻ってみよう。どこにいたか。何が見えていたか。胸やお腹のあたりに、何か残っていないかな。', 'そのとき、体のどこがどんな感じだった？'],
+   ['その感じに名前をつけてみる。ほっとした。うれしかった。おだやかだった。ありがたかった。少し誇らしかった。ぴったりでなくていい。近い言葉でいい。', '声に出して言ってみよう。「ぼくは今日、〇〇と感じた」'],
+   ['きみは小さいころ、うれしい気持ちをうまく言えなかったね。はしゃぐと何か言われる気がして、そっとしまっておくことが多かった。', '小さいころのきみは、本当は何がうれしかったんだろう？'],
+   ['もうしまわなくていいよ。うれしいときは、うれしいと言っていい。ほっとしたときは、ほっとしたと言っていい。その気持ちは、きみが今日をちゃんと生きたしるしだから。', '今日の気持ちを、小さいころのきみに伝えるとしたら、なんて言う？'],
+   ['ぼくは、きみの小さな「よかった」を、ちゃんと聞きたい。きみが笑うと、ぼくもうれしい。きみが安心していると、ぼくも安心する。', '明日、どんな「よかった」に気づけたらいい？'],
+   ['小さいころのぼくへ。きみが、安心していられますように。きみが、自分のうれしさを大切にできますように。きみが、ありのままで愛されますように。きみが、しあわせでありますように。', '']],
+  [['小さいころのぼくへ。今日もおつかれさま。鼻からゆっくり息を吸って、口から長くはこう。', '息をはいたあと、どんな感じがする？'],
+   ['今日、ぼくの体はたくさん働いてくれた。歩いて、食べて、考えて、ここまで連れてきてくれた。', '今日、体がよく動いてくれたと思う場面は？'],
+   ['ありがたいと感じることは、うれしいと感じることの入り口になる。大きな感謝でなくていい。小さな「助かった」でいい。', '今日、何かに「助かった」と感じたことはある？'],
+   ['その「助かった」のとき、胸の奥が少しゆるまなかったかな。その感じを、言葉にしてみよう。ありがたい。ほっとした。あたたかい。安心した。', '今の気持ちにいちばん近い言葉を、声に出して言ってみよう'],
+   ['小さいころのきみは、だれかに「ありがとう」と言われると、どこかくすぐったかったね。受け取っていいのか、迷っていたのかもしれない。', '小さいころ、言われてうれしかった言葉を覚えている？'],
+   ['今のぼくから、きみに言うよ。ここまで来てくれて、ありがとう。きみがいたから、今日のぼくがいる。', 'きみに「ありがとう」と言ってみて、どんな感じがした？'],
+   ['うれしさや感謝は、言葉にするたびに少しずつ大きくなる。今日言えた一言は、明日のきみの支えになる。', '今日の気持ちを、ひとことでまとめると？'],
+   ['小さいころのぼくへ。きみの体が、やすらいでいますように。きみが、受け取ったやさしさに気づけますように。きみが、ありのままで愛されますように。きみが、しあわせでありますように。', '']],
+  [['小さいころのぼくへ。今日もここに来られたね。それだけで、ひとつできたことがある。息をひとつはいて、背中をゆるめよう。', '今日、ここに来るまでに何をしてきた？'],
+   ['ぼくたちは、できなかったことばかり数えてしまう。でも今日は、できたことのほうを数えてみよう。小さくていい。起きた。水を飲んだ。だれかに返事をした。', '今日できたことを、3つ言ってみよう'],
+   ['その中で、少しだけ胸を張れるものはどれだろう。自分でやると決めて、やったこと。', 'いちばん「やれた」と思えるのはどれ？'],
+   ['それをやれたとき、どんな気持ちだった？ 誇らしい。すっきりした。満たされた。気持ちよかった。照れくさかった。どれも、ちゃんとした気持ちだよ。', '声に出して言ってみよう。「ぼくは今日、〇〇できて、〇〇と感じた」'],
+   ['小さいころのきみは、ほめられても「たいしたことない」と言ってしまったね。自分で自分を認めるのが、少しこわかったのかもしれない。', '小さいころのきみが、本当はほめてほしかったことは？'],
+   ['今のぼくが、ほめるよ。きみは、よくやっている。結果がどうでも、やろうとしたことを、ぼくは知っている。', 'ほめられて、今どんな気持ち？'],
+   ['誇らしい気持ちを感じるのは、わがままではない。きみが自分を大切にしている、というしるしだよ。', '明日、自分をほめるとしたら、何をほめたい？'],
+   ['小さいころのぼくへ。きみが、自分のがんばりを認められますように。きみが、安心して喜べますように。きみが、ありのままで愛されますように。きみが、しあわせでありますように。', '']],
 ];
-const GOOD_FEELS = FEELS[0][1];
-const AFTER = ['少し楽になった', 'あまり変わらない', 'まだつらい', 'あたたかい'];
+// 気持ちの言葉（声の中から見つける）。[見つける言い方, 画面に出す言葉]
+const POS_WORDS = [['うれし', 'うれしい'], ['嬉し', 'うれしい'], ['ほっと', 'ほっとした'], ['ホッと', 'ほっとした'], ['楽し', '楽しい'], ['ありがた', 'ありがたい'], ['有難', 'ありがたい'], ['感謝', 'ありがたい'], ['ありがとう', 'ありがたい'], ['誇らし', '誇らしい'], ['誇り', '誇らしい'], ['わくわく', 'わくわく'], ['ワクワク', 'わくわく'], ['満た', '満たされた'], ['充実', '満たされた'], ['おだやか', 'おだやか'], ['穏やか', 'おだやか'], ['落ち着', 'おだやか'], ['安心', '安心した'], ['気持ちよ', '気持ちよかった'], ['気持ち良', '気持ちよかった'], ['心地よ', '気持ちよかった'], ['すっきり', 'すっきりした'], ['スッキリ', 'すっきりした'], ['あたたか', 'あたたかい'], ['温か', 'あたたかい'], ['暖か', 'あたたかい'], ['感動', '感動した'], ['なつかし', 'なつかしい'], ['懐かし', 'なつかしい'], ['すがすがし', 'すがすがしい'], ['清々し', 'すがすがしい'], ['愛おし', 'いとおしい'], ['いとおし', 'いとおしい'], ['面白', 'おもしろい'], ['おもしろ', 'おもしろい'], ['幸せ', 'しあわせ'], ['しあわせ', 'しあわせ'], ['達成感', '誇らしい'], ['照れ', '照れくさい'], ['好き', '好き'], ['やすら', 'やすらいだ'], ['ゆるん', 'ゆるんだ'], ['軽く', '軽くなった']];
+const NEG_WORDS = [['不安', '不安'], ['焦', '焦り'], ['心配', '心配'], ['こわ', 'こわい'], ['怖', 'こわい'], ['悲し', '悲しい'], ['さみし', 'さみしい'], ['寂し', 'さみしい'], ['むなし', 'むなしい'], ['がっかり', 'がっかり'], ['イライラ', 'イライラ'], ['いらいら', 'イライラ'], ['悔し', '悔しい'], ['腹が立', '腹が立った'], ['疲れ', '疲れた'], ['しんど', 'しんどい'], ['だる', 'だるい'], ['モヤモヤ', 'モヤモヤ'], ['もやもや', 'モヤモヤ'], ['恥ずかし', '恥ずかしい'], ['申し訳', '申し訳ない'], ['つら', 'つらい'], ['辛', 'つらい']];
+const PICK_WORDS = ['うれしい', 'ほっとした', 'おだやか', '安心した', 'ありがたい', '楽しい', 'すっきりした', '誇らしい', '満たされた', 'あたたかい', '気持ちよかった', 'わくわく'];
+const findWords = (t, list) => [...new Set(list.filter(([k]) => t.includes(k)).map(([, v]) => v))];
 var mt = null;
-function mettaLines(f, what) {
-  const good = GOOD_FEELS.includes(f); const n = dayNo(state.today) % 3;
-  const mid = good
-    ? [['きみも、こういう気持ちが好きだったね。', 'いっしょに、この気持ちを味わおう。', 'よろこんでいいよ。'],
-       ['この気持ちを、ちゃんと覚えておこう。', 'きみがうれしいと、ぼくもうれしい。', '今日のきみに、ありがとう。'],
-       ['こういう日が、ちゃんとあったね。', 'きみは、楽しんでいいんだよ。', 'この気持ちを、ぼくが大事にするね。']][n]
-    : [[`「${f}」と感じていいよ。`, 'うまく言えなくても、だいじょうぶ。', 'ぼくが、きみの気持ちを聞くよ。'],
-       ['その気持ちを、なかったことにしなくていい。', 'きみは、何も悪くないよ。', 'ひとりで抱えてきてくれて、ありがとう。'],
-       ['そう感じるのは、自然なことだよ。', 'がんばらなくていい時間も、きみには必要だね。', 'ぼくが、そばにいるよ。']][n];
-  return ['小さいころのぼくへ。', `今日、ぼくは「${f}」と感じた。`, ...(what ? [`${what}。そのとき、そう感じたんだね。`] : []), ...mid,
-    'きみが、安心していられますように。', 'きみが、ありのままで大切にされますように。', 'きみが、しあわせでありますように。'];
+function mettaTurns() {
+  const ai = state.metta?.[state.today]?.turns;
+  if (Array.isArray(ai) && ai.length >= 4) return { from: 'ai', turns: ai.map((x) => [String(x.read || ''), String(x.ask || '')]) };
+  return { from: 'base', turns: METTA_BASE[dayNo(state.today) % METTA_BASE.length] };
 }
 function mettaOpen() {
-  closeOverlay?.(); mt = { step: 'intro', feel: '', what: '', i: 0, lines: [], t0: Date.now() };
+  closeOverlay?.(); const { from, turns } = mettaTurns();
+  const prev = Object.keys(state.metta || {}).filter((d) => d < state.today && state.metta[d].letter).sort().pop();
+  mt = { step: 'intro', from, turns, i: 0, phase: 'read', said: '', reply: '', chips: false, talk: [], pos: new Set(), neg: new Set(), t0: Date.now(), letter: prev ? state.metta[prev].letter : '' };
   let el = $('#metta'); if (!el) { el = document.createElement('div'); el.id = 'metta'; el.className = 'metta'; document.body.append(el); }
   el.hidden = false; mettaRender();
 }
-function mettaClose() { mt = null; const el = $('#metta'); if (el) { el.hidden = true; el.innerHTML = ''; } }
+function mettaClose() { mtListen(false); mt = null; const el = $('#metta'); if (el) { el.hidden = true; el.innerHTML = ''; } }
+// 声を文字にする（端末の音声認識）。使えない端末では、文字で書く欄だけを出す
+var mtRec = null;
+function mtListen(on) {
+  if (mtRec) { const r = mtRec; mtRec = null; try { r.stop(); } catch { /* 済み */ } }
+  if (!on || !mt) return;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) { toast('この端末では声の文字起こしが使えません。下の欄に書いてください', '！'); return; }
+  const r = new SR(); mtRec = r; r.lang = 'ja-JP'; r.interimResults = true; r.continuous = true; const base = mt.said ? `${mt.said} ` : '';
+  r.onresult = (e) => { if (!mt) return; mt.said = base + [...e.results].map((x) => x[0].transcript).join(''); const ta = $('#mtSaid'); if (ta) ta.value = mt.said; };
+  r.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('マイクの許可が必要です', '！'); };
+  r.onend = () => { if (mtRec === r) { mtRec = null; $('#metta .mt-mic')?.classList.remove('on'); } };
+  try { r.start(); $('#metta .mt-mic')?.classList.add('on'); } catch { mtRec = null; }
+}
+// 答えへの返事。気持ちの言葉が出ていれば受け止め、出ていなければ近い言葉を選べるようにする
+function mettaReply(ask, said) {
+  const p = findWords(said, POS_WORDS); const n = findWords(said, NEG_WORDS); const k = mt.i;
+  p.forEach((w) => mt.pos.add(w)); n.forEach((w) => mt.neg.add(w));
+  if (p.length) return { text: `「${p.join('」「')}」と言えたね。${['その気持ちを、もう一度胸の中で感じてみよう。', '小さいころのきみも、それを聞いてうれしいと思う。', '言葉にできた。それがいちばん大事なことだよ。', 'その言葉を、今日のきみの中にしまっておこう。'][k % 4]}`, chips: false };
+  if (n.length) return { text: `「${n.join('」「')}」もあったんだね。そう感じていいよ。そのうえで、ほんの少しでも「よかった」と思えたことはなかったかな。近い言葉があれば選んでみよう。`, chips: true };
+  const snip = said.replace(/\s+/g, '').slice(0, 24);
+  if (!snip) return { text: 'うまく言えなくても大丈夫。近い言葉を選んでみよう。', chips: true };
+  return { text: `「${snip}${said.length > 24 ? '…' : ''}」なんだね。話してくれてありがとう。そのとき、どんな気持ちだった？ 近い言葉を選んで、声に出してみよう。`, chips: true };
+}
 function mettaRender() {
   const el = $('#metta'); if (!el || !mt) return; let body = '';
-  if (mt.step === 'intro') body = `<p class="mt-lead">小さいころの自分に、やさしい言葉をかける時間です。</p><p class="mt-sub">出てくる言葉を、1行ずつ声に出して読みます。</p><button class="mt-go" data-mt="breath">はじめる</button>`;
-  if (mt.step === 'breath') body = `<p class="mt-line">ゆっくり、3回息をはきます。</p><button class="mt-go" data-mt="feel">できた</button>`;
-  if (mt.step === 'feel') body = `<p class="mt-lead">今日、いちばん残っている気持ちは？</p><p class="mt-sub">近いものを1つ選びます</p>
-    <div class="mt-feels">${FEELS.map(([, ws]) => `<div>${ws.map((w) => `<button class="${mt.feel === w ? 'on' : ''}" data-mt="pick" data-w="${w}">${w}</button>`).join('')}</div>`).join('')}</div>
-    <input class="in mt-in" id="mtOther" placeholder="ほかの言葉（自分で書く）" value="${esc(FEELS.some(([, ws]) => ws.includes(mt.feel)) ? '' : mt.feel)}">
-    <input class="in mt-in" id="mtWhat" placeholder="何があった？（書かなくてもいい）" value="${esc(mt.what)}">
-    <button class="mt-go" data-mt="start" ${mt.feel ? '' : 'disabled'}>言葉へ進む</button>`;
-  if (mt.step === 'read') body = `<p class="mt-count">${mt.i + 1} / ${mt.lines.length}</p><p class="mt-line big">${esc(mt.lines[mt.i])}</p><p class="mt-sub">声に出して、ゆっくり読みます</p>
-    <div class="mt-nav"><button class="mt-back" data-mt="prev" ${mt.i ? '' : 'disabled'}>戻る</button><button class="mt-go" data-mt="next">言えた</button></div>`;
-  if (mt.step === 'after') body = `<p class="mt-lead">おつかれさまでした。</p><p class="mt-sub">今の気持ちは？</p><div class="mt-feels"><div>${AFTER.map((w) => `<button data-mt="done" data-w="${w}">${w}</button>`).join('')}</div></div><button class="mt-back" data-mt="done" data-w="">選ばずに終える</button>`;
+  const mic = (label) => `<button class="mt-mic ${mtRec ? 'on' : ''}" data-mt="mic">${MIC}<span>${label}</span></button>`;
+  if (mt.step === 'intro') body = `<p class="mt-lead">小さいころの自分と話す時間です。</p><p class="mt-sub">出てくる言葉を声に出して読み、問いには自分の言葉で答えます。${mt.from === 'ai' ? '今日の言葉は、最近の記録から用意しました。' : ''}</p>
+    ${mt.letter ? `<div class="mt-letter"><em>きのうの話への返事</em><p>${esc(mt.letter)}</p></div>` : ''}<button class="mt-go" data-mt="begin">はじめる</button>`;
+  if (mt.step === 'talk') {
+    const [read, ask] = mt.turns[mt.i];
+    body = `<p class="mt-count">${mt.i + 1} / ${mt.turns.length}</p><p class="mt-line">${esc(read)}</p>`;
+    if (mt.phase === 'read') body += `<p class="mt-sub">声に出して、ゆっくり読みます</p>${mic(mtRec ? '聞いています' : '読み上げる')}<button class="mt-go" data-mt="readdone">読んだ</button>`;
+    if (mt.phase === 'answer') body += `<p class="mt-ask">${esc(ask)}</p>${mic(mtRec ? '聞いています' : '答える')}<textarea id="mtSaid" class="in mt-in" rows="3" placeholder="話した言葉がここに出ます（書いてもいい）">${esc(mt.said)}</textarea><button class="mt-go" data-mt="answered">言い終えた</button>`;
+    if (mt.phase === 'reply') body += `<p class="mt-ask">${esc(ask)}</p><div class="mt-said">${esc(mt.said || '（言葉にならなかった）')}</div><div class="mt-reply">${esc(mt.reply)}</div>
+      ${mt.chips ? `<div class="mt-feels"><div>${PICK_WORDS.map((w) => `<button class="${mt.pos.has(w) ? 'on' : ''}" data-mt="pick" data-w="${w}">${w}</button>`).join('')}</div></div>` : ''}<button class="mt-go" data-mt="next">${mt.i < mt.turns.length - 1 ? '次へ' : '終える'}</button>`;
+  }
+  if (mt.step === 'end') body = `<p class="mt-lead">おつかれさまでした。</p><p class="mt-sub">今日、言葉にできた気持ち</p>
+    <div class="mt-feels"><div>${[...mt.pos].map((w) => `<button class="on" disabled>${w}</button>`).join('') || '<span class="mt-sub">今日は見つからなかった。探そうとしたことが、練習になっています</span>'}</div></div>
+    ${mt.neg.size ? `<p class="mt-sub">ほかに出てきた気持ち: ${esc([...mt.neg].join('・'))}</p>` : ''}<button class="mt-go" data-mt="save">残して終える</button>`;
   el.innerHTML = `<button class="mt-x" data-mt="close" aria-label="やめる">×</button><div class="mt-box">${body}</div>`;
 }
-async function mettaSave(after) {
+async function mettaSave() {
   const m = mt; mettaClose(); if (!m) return;
-  const min = Math.max(1, Math.round((Date.now() - m.t0) / 60000));
-  const feel = `気持ち：${m.feel}${m.what ? `・${m.what}` : ''}${after ? `（終わって：${after}）` : ''}`;
-  try { let r; for (const t of [`瞑想 ${min}分 慈悲の瞑想`, feel]) r = await api('/api/log', { method: 'POST', body: { text: t, date: state.today } }); apply(r, true); } catch { /* オフラインのときは貯めて、あとで送る */ }
+  const min = Math.max(1, Math.round((Date.now() - m.t0) / 60000)); const feels = [...m.pos, ...m.neg];
+  try {
+    let r; for (const t of [`瞑想 ${min}分 慈悲の瞑想`, ...(feels.length ? [`気持ち：${feels.join('・')}`] : [])]) r = await api('/api/log', { method: 'POST', body: { text: t, date: state.today } });
+    r = await api('/api/metta', { method: 'POST', body: { date: state.today, talk: m.talk, feels } }); apply(r, true);
+  } catch { /* オフラインのときは貯めて、あとで送る */ }
   const n = backend?.daysWith ? backend.daysWith('気持ち') : 0;
-  toast(n ? `気持ちを言葉にした日 ${n}日目` : '気持ちを言葉にしました', '心');
+  toast(`${n ? `気持ちを言葉にした日 ${n}日目` : '残しました'}${m.pos.size ? `・今日の言葉 ${m.pos.size}つ` : ''}`, '心');
 }
-document.addEventListener('input', (ev) => {
-  if (!mt) return;
-  if (ev.target.id === 'mtOther') { mt.feel = ev.target.value.trim(); $('#metta [data-mt="start"]')?.toggleAttribute('disabled', !mt.feel); $('#metta .mt-feels .on')?.classList.remove('on'); }
-  if (ev.target.id === 'mtWhat') mt.what = ev.target.value.trim();
-});
+document.addEventListener('input', (ev) => { if (mt && ev.target.id === 'mtSaid') mt.said = ev.target.value; });
 document.addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-mt]'); if (!b) return; const a = b.dataset.mt;
   if (a === 'open') { ev.preventDefault(); ev.stopPropagation(); return mettaOpen(); }
   if (!mt) return;
-  if (a === 'close') return mettaClose();
-  if (a === 'breath' || a === 'feel') { mt.step = a; return mettaRender(); }
-  if (a === 'pick') { mt.feel = b.dataset.w; return mettaRender(); }
-  if (a === 'start') { if (!mt.feel) return; mt.lines = mettaLines(mt.feel, mt.what.replace(/[。.]$/, '')); mt.i = 0; mt.step = 'read'; return mettaRender(); }
-  if (a === 'next') { if (mt.i < mt.lines.length - 1) mt.i += 1; else mt.step = 'after'; return mettaRender(); }
-  if (a === 'prev') { if (mt.i) mt.i -= 1; return mettaRender(); }
-  if (a === 'done') return mettaSave(b.dataset.w);
+  if (a === 'close') { if (mt.talk.length && !confirm('ここまでの話を残さずにやめますか？')) return; return mettaClose(); }
+  if (a === 'begin') { mt.step = 'talk'; mt.phase = 'read'; return mettaRender(); }
+  if (a === 'mic') { if (mtRec) { mtListen(false); return mettaRender(); } if (mt.phase === 'read') mt.said = ''; mtListen(true); return mettaRender(); }
+  if (a === 'readdone') { mtListen(false); const [, ask] = mt.turns[mt.i]; mt.said = ''; if (!ask) { mt.talk.push({ read: mt.turns[mt.i][0], ask: '', said: '', reply: '' }); mt.step = 'end'; return mettaRender(); } mt.phase = 'answer'; return mettaRender(); }
+  if (a === 'answered') { mtListen(false); const [read, ask] = mt.turns[mt.i]; mt.said = ($('#mtSaid')?.value || mt.said || '').trim(); const r = mettaReply(ask, mt.said); mt.reply = r.text; mt.chips = r.chips; mt.talk.push({ read, ask, said: mt.said, reply: mt.reply }); mt.phase = 'reply'; return mettaRender(); }
+  if (a === 'pick') { const w = b.dataset.w; if (mt.pos.has(w)) mt.pos.delete(w); else { mt.pos.add(w); mt.reply = `「${w}」だね。声に出して、言ってみよう。「ぼくは今日、${w}と感じた」`; } const last = mt.talk[mt.talk.length - 1]; if (last) last.picked = [...mt.pos]; return mettaRender(); }
+  if (a === 'next') { mt.said = ''; mt.reply = ''; mt.chips = false; if (mt.i < mt.turns.length - 1) { mt.i += 1; mt.phase = 'read'; } else mt.step = 'end'; return mettaRender(); }
+  if (a === 'save') return mettaSave();
 }, true);
