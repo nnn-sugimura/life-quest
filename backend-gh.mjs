@@ -359,8 +359,8 @@ export async function fitToday() {
   if (settings.google) {
     if (Date.now() - fitCache.at < 240000 && fitCache.day) return fitCache.day;
     if (!gAccess || gAccess.expiresAt - Date.now() < 60000) gAccess = await core.accessToken(settings.google);
-    const s = (await core.fetchDay(gAccess.token, today, ['steps', 'exercise'])).summary;
-    fitCache = { at: Date.now(), day: { steps: s.steps, exercise: s.exercise } };
+    const s = (await core.fetchDay(gAccess.token, today, ['steps', 'exercise', 'sleep'])).summary;
+    fitCache = { at: Date.now(), day: { steps: s.steps, exercise: s.exercise, sleep: s.sleep } };
     return fitCache.day;
   }
   if (!settings.token) return null;

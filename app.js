@@ -1259,6 +1259,25 @@ function hrChart(hr5) {
   const ticks = [0, 6, 12, 18, 24].map((h) => `<span>${h}時</span>`).join('');
   return `<svg class="hr-chart" viewBox="0 -4 ${W} ${H + 8}" preserveAspectRatio="none" role="img" aria-label="心拍の1日の流れ"><path d="${d}"/></svg><div class="hr-scale"><span>${hi}</span><span>${lo}</span></div><div class="hr-ticks">${ticks}</div>`;
 }
+// Edge の睡眠1回ぶんを、寝た・起きた・眠った分・段階ごとの分にする
+const STAGE = { DEEP: ['深い', '#5b6cff'], REM: ['レム', '#4fc3f7'], LIGHT: ['浅い', '#8fb3ff'], AWAKE: ['目覚め', '#f2a65a'] };
+const jhm = (iso) => new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit' });
+function sleepOf(list) {
+  const ss = (list || []).filter((x) => x.interval?.startTime && x.interval?.endTime).sort((a, b) => Date.parse(b.interval.endTime) - Date.parse(a.interval.endTime));
+  const x = ss.find((v) => (Date.parse(v.interval.endTime) - Date.parse(v.interval.startTime)) >= 3 * 3600e3) || ss[0]; if (!x) return null;
+  const st = Date.parse(x.interval.startTime); const en = Date.parse(x.interval.endTime); const by = { DEEP: 0, REM: 0, LIGHT: 0, AWAKE: 0 };
+  for (const g of x.stages || []) { const k = by[g.type] != null ? g.type : 'LIGHT'; by[k] += (Date.parse(g.endTime) - Date.parse(g.startTime)) / 60000; }
+  const inBed = (en - st) / 60000; const asleep = (x.stages || []).length ? inBed - by.AWAKE : inBed;
+  return { bed: jhm(x.interval.startTime), wake: jhm(x.interval.endTime), st, en, inBed, asleep, by, stages: x.stages || [] };
+}
+const hmTxt = (min) => `${Math.floor(min / 60)}時間${String(Math.round(min % 60)).padStart(2, '0')}分`;
+function sleepBar(sl) {
+  if (!sl?.stages.length) return '';
+  const row = { AWAKE: 0, REM: 1, LIGHT: 2, DEEP: 3 }; const W = 300; const H = 64; const span = sl.en - sl.st;
+  const rects = sl.stages.map((g) => { const x = ((Date.parse(g.startTime) - sl.st) / span) * W; const w = Math.max(0.6, ((Date.parse(g.endTime) - Date.parse(g.startTime)) / span) * W); const r = row[g.type] ?? 2; return `<rect x="${x.toFixed(1)}" y="${r * 16}" width="${w.toFixed(1)}" height="14" rx="2" fill="${(STAGE[g.type] || STAGE.LIGHT)[1]}"/>`; }).join('');
+  return `<svg class="sl-bar" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="睡眠の段階">${rects}</svg><div class="sl-axis"><span>${sl.bed}</span><span>${sl.wake}</span></div>`;
+}
+const VO2_LV = { POOR: 'とても低い', FAIR: '低い', AVERAGE: 'ふつう', GOOD: '良い', VERY_GOOD: 'とても良い', EXCELLENT: '最高' };
 function renderBody() {
   const box = $('#bodyView'); if (!box) return;
   if (page !== 'body') return;
@@ -1272,10 +1291,12 @@ function renderBody() {
   const hr = d.heartRate;
   const tile = (label, value, unit = '', note = '') => `<div class="b-tile"><span class="b-lab">${esc(label)}</span><b>${value ?? '—'}</b><span class="b-unit">${esc(unit)}</span>${note ? `<span class="b-note">${esc(note)}</span>` : ''}</div>`;
   const dailyTiles = BODY_DAILY.map(([k, lab, unit]) => { const v = numIn(d.daily?.[k]?.[0]); return tile(lab, v == null ? null : Math.round(v * 10) / 10, unit); }).join('');
-  const sleepMin = (d.sleep || []).reduce((t, s) => { const iv = s.interval; return t + (iv ? (Date.parse(iv.endTime) - Date.parse(iv.startTime)) / 60000 : 0); }, 0);
-  const sleepTxt = sleepMin ? `${Math.floor(sleepMin / 60)}時間${Math.round(sleepMin % 60)}分` : null;
+  const sl = sleepOf(d.sleep);
+  const vo2 = d.daily?.['daily-vo2-max']?.[0]; const vo2Lv = VO2_LV[vo2?.cardioFitnessLevel] || '';
+  const exList = (d.exercise || []).slice().sort((a, b) => Date.parse(a.interval?.startTime) - Date.parse(b.interval?.startTime)).map((e) => { const ms = e.metricsSummary || {}; const min = e.activeDuration ? Math.round(parseFloat(e.activeDuration) / 60) : Math.round((Date.parse(e.interval.endTime) - Date.parse(e.interval.startTime)) / 60000); const km = ms.distanceMillimeters ? (ms.distanceMillimeters / 1e6).toFixed(2) : '';
+    return `<div class="ex-row"><b>${esc(e.displayName || EX_NAME[e.exerciseType] || '運動')}</b><span>${jhm(e.interval.startTime)}</span><span>${min}分</span><span>${km ? `${km}km` : ''}</span><span>${ms.caloriesKcal ? `${ms.caloriesKcal}kcal` : ''}</span><span>${ms.averageHeartRateBeatsPerMinute ? `平均${ms.averageHeartRateBeatsPerMinute}bpm` : ''}</span></div>`; }).join('');
   const fetched = d.fetchedAt ? new Date(d.fetchedAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
-  const recent = days.slice(-14).reverse().map((k) => { const x = bodyData[k]; const rhr = numIn(x.daily?.['daily-resting-heart-rate']?.[0]); const hrv = numIn(x.daily?.['daily-heart-rate-variability']?.[0]); return `<tr data-bodyday="${k}" class="${k === bodyDay ? 'on' : ''}"><td>${fmtDate(k)}</td><td>${x.heartRate?.avg ?? '—'}</td><td>${rhr ?? '—'}</td><td>${hrv == null ? '—' : Math.round(hrv)}</td><td>${x.steps ?? '—'}</td></tr>`; }).join('');
+  const recent = days.slice(-14).reverse().map((k) => { const x = bodyData[k]; const rhr = numIn(x.daily?.['daily-resting-heart-rate']?.[0]); const hrv = numIn(x.daily?.['daily-heart-rate-variability']?.[0]); return `<tr data-bodyday="${k}" class="${k === bodyDay ? 'on' : ''}"><td>${fmtDate(k)}</td><td>${(() => { const q = sleepOf(x.sleep); return q ? hmTxt(q.asleep) : '—'; })()}</td><td>${rhr ?? '—'}</td><td>${hrv == null ? '—' : Math.round(hrv)}</td><td>${x.steps ? x.steps.toLocaleString() : '—'}</td></tr>`; }).join('');
   box.innerHTML = `
     <div class="b-head">
       <button class="b-btn" data-bodynav="-1" ${i <= 0 ? 'disabled' : ''} aria-label="前の日">‹</button>
@@ -1287,12 +1308,17 @@ function renderBody() {
     <div class="card"><div class="sec-head"><h3>心拍</h3><span class="sub">${hr ? `${hr.count.toLocaleString()}件・2秒ごと` : ''}</span></div>
       <div class="b-tiles">${tile('平均', hr?.avg, 'bpm')}${tile('最低', hr?.min, 'bpm')}${tile('最高', hr?.max, 'bpm')}</div>
       <div class="hr-wrap">${hrChart(d.hr5)}</div></div>
+    <div class="card"><div class="sec-head"><h3>睡眠</h3><span class="sub">${sl ? `${sl.bed} 〜 ${sl.wake}` : ''}</span></div>
+      ${sl ? `<div class="sl-top"><b>${hmTxt(sl.asleep)}</b><span>眠った時間（ベッドにいた時間 ${hmTxt(sl.inBed)}）</span></div>${sleepBar(sl)}
+      <div class="sl-legend">${['DEEP', 'LIGHT', 'REM', 'AWAKE'].map((k) => `<span><i style="background:${STAGE[k][1]}"></i>${STAGE[k][0]} ${Math.round(sl.by[k])}分</span>`).join('')}</div>` : '<p class="sub">この日の睡眠のデータはありません</p>'}</div>
     <div class="card"><div class="sec-head"><h3>夜の回復</h3><span class="sub">寝ている間に測るもの</span></div>
-      <div class="b-tiles">${tile('睡眠', sleepTxt)}${dailyTiles}</div></div>
+      <div class="b-tiles">${dailyTiles}</div>${vo2Lv ? `<p class="sub">有酸素の体力（最大酸素摂取量）: ${vo2Lv}</p>` : ''}</div>
     <div class="card"><div class="sec-head"><h3>活動</h3></div>
-      <div class="b-tiles">${tile('歩数', d.steps?.toLocaleString(), '歩')}${tile('活動時間', d.activeMinutes, '分')}${tile('アクティブゾーン', d.activeZoneMinutes, '分')}${tile('座っていた時間', d.sedentaryMinutes, '分')}${tile('運動の記録', (d.exercise || []).length, '回')}</div></div>
+      <div class="b-tiles">${tile('歩数', d.steps?.toLocaleString(), '歩')}${tile('距離', d.distanceKm ? d.distanceKm.toFixed(2) : null, 'km')}${tile('アクティブゾーン', d.activeZoneMinutes, '分')}${tile('活動時間', d.activeMinutes, '分')}${tile('座っていた時間', d.sedentaryMinutes, '分')}</div></div>
+    <div class="card"><div class="sec-head"><h3>運動</h3><span class="sub">${(d.exercise || []).length}回</span></div>
+      ${exList || '<p class="sub">この日の運動の記録はありません</p>'}</div>
     <div class="card"><div class="sec-head"><h3>最近14日</h3><span class="sub">行を押すとその日へ</span></div>
-      <div class="b-table-wrap"><table class="b-table"><thead><tr><th>日付</th><th>平均心拍</th><th>安静時心拍</th><th>HRV</th><th>歩数</th></tr></thead><tbody>${recent}</tbody></table></div></div>`;
+      <div class="b-table-wrap"><table class="b-table"><thead><tr><th>日付</th><th>睡眠</th><th>安静時心拍</th><th>HRV</th><th>歩数</th></tr></thead><tbody>${recent}</tbody></table></div></div>`;
 }
 document.addEventListener('click', (ev) => {
   const nav = ev.target.closest('[data-bodynav]');
@@ -1564,8 +1590,10 @@ function quickHtml(id) {
     case 'night': return `<div class="q-label">ロウソク1本くらいの明るさにします</div><div class="chiprow">${chips([['照明を落とした', '照明を落とした'], ['スマホを離した', 'スマホを離した'], ['両方やった', '照明を落とした。スマホを離した']])}</div>
       <div class="inline-form"><input class="in num" id="qScreen" type="number" inputmode="decimal" step="0.5" placeholder="スクリーンタイム"><span class="unit">時間</span><button type="button" class="btn" data-act="q-screen">記録</button></div>`;
     case 'sleep': {
+      if (!fitLast) syncFit(true);
       const bed = LS('bed') || '00:00'; const wake = LS('wake') || '07:00';
-      return `${m.sleep == null ? `<div class="q-label">昨夜の睡眠</div><div class="inline-form times"><label>寝た<input class="in" id="qBed" type="time" value="${bed}"></label><label>起きた<input class="in" id="qWake" type="time" value="${wake}"></label></div>` : `<div class="q-label">睡眠は記録済み（${m.sleep}時間）。今の体感だけ足せます</div>`}
+      const esl = m.sleep == null ? sleepOf(fitLast?.sleep) : null;
+      return `${esl ? `<div class="q-label">昨夜の睡眠（Edge）</div><div class="sl-auto"><b>${hmTxt(esl.asleep)}</b><span>${esl.bed} 〜 ${esl.wake}・自動で入ります</span></div>` : m.sleep == null ? `<div class="q-label">昨夜の睡眠</div><div class="inline-form times"><label>寝た<input class="in" id="qBed" type="time" value="${bed}"></label><label>起きた<input class="in" id="qWake" type="time" value="${wake}"></label></div>` : `<div class="q-label">睡眠は記録済み（${m.sleep}時間）。今の体感だけ足せます</div>`}
         <div class="q-label">今の体感エネルギー</div><div class="feel">${[[1, '空っぽ'], [2, 'だるい'], [3, 'ふつう'], [4, '良い'], [5, 'みなぎる']].map(([n, t]) => `<button type="button" data-act="q-feel" data-n="${n}"><b>${n}</b><span>${t}</span></button>`).join('')}</div>`;
     }
     case 'food': {
@@ -1864,11 +1892,12 @@ async function syncFit(force) {
   if (!state) return setTimeout(syncFit, 2000);
   if (fitBusy || !backend?.fitToday || viewDate !== state.today || (!force && Date.now() - fitAt < 300000)) return; fitAt = Date.now(); fitBusy = true; try { await syncFitRun(); } finally { fitBusy = false; }
 }
-var fitBusy = false;
+var fitBusy = false; var fitLast = null;
 async function syncFitRun() {
   let t; try { t = await backend.fitToday(); } catch { return; }
   if (!t || viewDate !== state.today) return;
-  const lines = []; const raws = (state.day.entries || []).map((e) => e.raw || '').join('\n');
+  fitLast = t; const lines = [];
+  const sl = sleepOf(t.sleep); if (sl && state.day.metrics.sleep == null && sl.asleep >= 60) lines.push(`寝た ${sl.bed} 起きた ${sl.wake} 睡眠 ${(Math.round(sl.asleep / 6) / 10)}時間`); const raws = (state.day.entries || []).map((e) => e.raw || '').join('\n');
   if ((t.steps || 0) > (state.day.metrics.steps || 0) + 200) lines.push(`歩数 ${t.steps}`);
   for (const e of t.exercise || []) {
     const s = Date.parse(e.interval?.startTime); const en = Date.parse(e.interval?.endTime); const name = EX_NAME[e.exerciseType]; if (!name || !s || !en) continue;
