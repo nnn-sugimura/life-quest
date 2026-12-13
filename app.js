@@ -1304,7 +1304,7 @@ function renderBody() {
       <button class="b-btn" data-bodynav="1" ${i >= days.length - 1 ? 'disabled' : ''} aria-label="次の日">›</button>
       <button class="b-btn b-reload" data-bodyreload>最新にする</button>
     </div>
-    ${bodyLiveLine(fetched)}
+    ${bodyLiveLine(fetched)}${(() => { const k = (d.hr5 || []).map((v, i) => (v == null ? -1 : i)).filter((i) => i >= 0).pop(); if (k == null) return ''; const t = k * 5 + 5; return `<p class="b-last">Edge のデータは <b>${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}</b> ごろまで Google に届いています。これより新しい歩数は、スマホの Google Health アプリを開いて Edge を同期すると入ります</p>`; })()}
     <div class="card"><div class="sec-head"><h3>心拍</h3><span class="sub">${hr ? `${hr.count.toLocaleString()}件・2秒ごと` : ''}</span></div>
       <div class="b-tiles">${tile('平均', hr?.avg, 'bpm')}${tile('最低', hr?.min, 'bpm')}${tile('最高', hr?.max, 'bpm')}</div>
       <div class="hr-wrap">${hrChart(d.hr5)}</div></div>
