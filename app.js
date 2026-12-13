@@ -233,6 +233,7 @@ function renderPage() {
     ${ps.length ? `<div class="pg-photos" data-n="${Math.min(ps.length, 3)}">${ps.slice(0, 3).map((p) => `<img data-src="${photoUrl(viewDate, p.id)}" alt="" data-view="${p.id}">`).join('')}<button data-act="photo" aria-label="写真を足す">＋</button></div>` : `<button class="pg-empty" data-act="photo">${CAM}<span>今日の1枚</span></button>`}
     ${words ? `<button type="button" class="pg-words" data-act="pg-edit" aria-label="ことばを書き直す">${esc(words.length > 140 ? `…${words.slice(-140)}` : words)}</button>` : ''}
     <button class="pg-mic" data-act="mic">${MIC}<span>${words ? '話して書き足す' : '話して刻む'}</span></button>
+    ${viewDate === state.today ? `<button class="pg-metta" data-mt="open">${(d.entries || []).some((e) => String(e.raw || '').startsWith('気持ち')) ? '今日の気持ちは言葉にしました' : '今日の気持ちを言葉にする（慈悲の瞑想）'}</button>` : ''}
     ${auto.length ? `<div class="pg-auto">${auto.map((a) => `<span>${esc(a)}</span>`).join('')}</div>` : ''}${pageCoach()}`;
 }
 // 連続記録：1日に1つでもミッションをやれば続く。7日続くごとに休み札が1枚たまり（2枚まで）、休んだ日に自動で使う
@@ -1552,6 +1553,7 @@ function openMenu() {
     ${row('data-go="recipes"', 'cook', '#2fa8a0', 'レシピ帳', `${(state.recipes || []).length}品・1タップで自炊を記録`)}
     ${row('data-go="body"', 'move', '#e2557a', '体のデータ', '心拍・睡眠・HRV')}
     ${row('data-go="money"', 'money', '#d9a441', 'お金', '今月の収支と費目')}
+    ${row('data-mt="open"', 'breath', '#c79ad8', '慈悲の瞑想', '気持ちを言葉にして、小さいころの自分に声をかける')}
     ${row('data-act="howto"', 'main', '#f2c66a', '遊び方', '3行で分かります')}
     ${row('data-act="help"', 'read', '#9b7be8', '使い方・設定', '書き方の見本・効果音・鍵')}</div>`;
 }
@@ -2153,3 +2155,73 @@ function editBar(title, text, fn) {
   el.innerHTML = `<div class="edit-h">${esc(title)}</div><textarea id="editTa" class="in" rows="4"></textarea><div class="mic-btns"><button type="button" class="btn" data-act="edit-cancel">やめる</button><button type="button" class="btn gold" data-act="edit-save">保存</button></div>`;
   document.body.append(el); const ta = $('#editTa'); ta.value = text; ta.focus();
 }
+
+// ── 慈悲の瞑想：その日の気持ちを言葉にして、小さいころの自分にかける言葉を声に出して読む ──
+// 毎日、気持ちに名前をつける習慣のためのもの。記録は「瞑想 N分 慈悲の瞑想」と「気持ち：…」の2件
+const FEELS = [
+  ['うれしい側', ['うれしい', 'ほっとした', '楽しい', 'ありがたい', '誇らしい', 'わくわく']],
+  ['不安', ['不安', '焦り', '心配', 'こわい']],
+  ['悲しい', ['悲しい', 'さみしい', 'むなしい', 'がっかり']],
+  ['怒り', ['イライラ', '悔しい', '腹が立つ', '納得できない']],
+  ['重い', ['疲れた', 'しんどい', 'モヤモヤ', '恥ずかしい', '申し訳ない']],
+];
+const GOOD_FEELS = FEELS[0][1];
+const AFTER = ['少し楽になった', 'あまり変わらない', 'まだつらい', 'あたたかい'];
+var mt = null;
+function mettaLines(f, what) {
+  const good = GOOD_FEELS.includes(f); const n = dayNo(state.today) % 3;
+  const mid = good
+    ? [['きみも、こういう気持ちが好きだったね。', 'いっしょに、この気持ちを味わおう。', 'よろこんでいいよ。'],
+       ['この気持ちを、ちゃんと覚えておこう。', 'きみがうれしいと、ぼくもうれしい。', '今日のきみに、ありがとう。'],
+       ['こういう日が、ちゃんとあったね。', 'きみは、楽しんでいいんだよ。', 'この気持ちを、ぼくが大事にするね。']][n]
+    : [[`「${f}」と感じていいよ。`, 'うまく言えなくても、だいじょうぶ。', 'ぼくが、きみの気持ちを聞くよ。'],
+       ['その気持ちを、なかったことにしなくていい。', 'きみは、何も悪くないよ。', 'ひとりで抱えてきてくれて、ありがとう。'],
+       ['そう感じるのは、自然なことだよ。', 'がんばらなくていい時間も、きみには必要だね。', 'ぼくが、そばにいるよ。']][n];
+  return ['小さいころのぼくへ。', `今日、ぼくは「${f}」と感じた。`, ...(what ? [`${what}。そのとき、そう感じたんだね。`] : []), ...mid,
+    'きみが、安心していられますように。', 'きみが、ありのままで大切にされますように。', 'きみが、しあわせでありますように。'];
+}
+function mettaOpen() {
+  closeOverlay?.(); mt = { step: 'intro', feel: '', what: '', i: 0, lines: [], t0: Date.now() };
+  let el = $('#metta'); if (!el) { el = document.createElement('div'); el.id = 'metta'; el.className = 'metta'; document.body.append(el); }
+  el.hidden = false; mettaRender();
+}
+function mettaClose() { mt = null; const el = $('#metta'); if (el) { el.hidden = true; el.innerHTML = ''; } }
+function mettaRender() {
+  const el = $('#metta'); if (!el || !mt) return; let body = '';
+  if (mt.step === 'intro') body = `<p class="mt-lead">小さいころの自分に、やさしい言葉をかける時間です。</p><p class="mt-sub">出てくる言葉を、1行ずつ声に出して読みます。</p><button class="mt-go" data-mt="breath">はじめる</button>`;
+  if (mt.step === 'breath') body = `<p class="mt-line">ゆっくり、3回息をはきます。</p><button class="mt-go" data-mt="feel">できた</button>`;
+  if (mt.step === 'feel') body = `<p class="mt-lead">今日、いちばん残っている気持ちは？</p><p class="mt-sub">近いものを1つ選びます</p>
+    <div class="mt-feels">${FEELS.map(([, ws]) => `<div>${ws.map((w) => `<button class="${mt.feel === w ? 'on' : ''}" data-mt="pick" data-w="${w}">${w}</button>`).join('')}</div>`).join('')}</div>
+    <input class="in mt-in" id="mtOther" placeholder="ほかの言葉（自分で書く）" value="${esc(FEELS.some(([, ws]) => ws.includes(mt.feel)) ? '' : mt.feel)}">
+    <input class="in mt-in" id="mtWhat" placeholder="何があった？（書かなくてもいい）" value="${esc(mt.what)}">
+    <button class="mt-go" data-mt="start" ${mt.feel ? '' : 'disabled'}>言葉へ進む</button>`;
+  if (mt.step === 'read') body = `<p class="mt-count">${mt.i + 1} / ${mt.lines.length}</p><p class="mt-line big">${esc(mt.lines[mt.i])}</p><p class="mt-sub">声に出して、ゆっくり読みます</p>
+    <div class="mt-nav"><button class="mt-back" data-mt="prev" ${mt.i ? '' : 'disabled'}>戻る</button><button class="mt-go" data-mt="next">言えた</button></div>`;
+  if (mt.step === 'after') body = `<p class="mt-lead">おつかれさまでした。</p><p class="mt-sub">今の気持ちは？</p><div class="mt-feels"><div>${AFTER.map((w) => `<button data-mt="done" data-w="${w}">${w}</button>`).join('')}</div></div><button class="mt-back" data-mt="done" data-w="">選ばずに終える</button>`;
+  el.innerHTML = `<button class="mt-x" data-mt="close" aria-label="やめる">×</button><div class="mt-box">${body}</div>`;
+}
+async function mettaSave(after) {
+  const m = mt; mettaClose(); if (!m) return;
+  const min = Math.max(1, Math.round((Date.now() - m.t0) / 60000));
+  const feel = `気持ち：${m.feel}${m.what ? `・${m.what}` : ''}${after ? `（終わって：${after}）` : ''}`;
+  try { let r; for (const t of [`瞑想 ${min}分 慈悲の瞑想`, feel]) r = await api('/api/log', { method: 'POST', body: { text: t, date: state.today } }); apply(r, true); } catch { /* オフラインのときは貯めて、あとで送る */ }
+  const n = backend?.daysWith ? backend.daysWith('気持ち') : 0;
+  toast(n ? `気持ちを言葉にした日 ${n}日目` : '気持ちを言葉にしました', '心');
+}
+document.addEventListener('input', (ev) => {
+  if (!mt) return;
+  if (ev.target.id === 'mtOther') { mt.feel = ev.target.value.trim(); $('#metta [data-mt="start"]')?.toggleAttribute('disabled', !mt.feel); $('#metta .mt-feels .on')?.classList.remove('on'); }
+  if (ev.target.id === 'mtWhat') mt.what = ev.target.value.trim();
+});
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-mt]'); if (!b) return; const a = b.dataset.mt;
+  if (a === 'open') { ev.preventDefault(); ev.stopPropagation(); return mettaOpen(); }
+  if (!mt) return;
+  if (a === 'close') return mettaClose();
+  if (a === 'breath' || a === 'feel') { mt.step = a; return mettaRender(); }
+  if (a === 'pick') { mt.feel = b.dataset.w; return mettaRender(); }
+  if (a === 'start') { if (!mt.feel) return; mt.lines = mettaLines(mt.feel, mt.what.replace(/[。.]$/, '')); mt.i = 0; mt.step = 'read'; return mettaRender(); }
+  if (a === 'next') { if (mt.i < mt.lines.length - 1) mt.i += 1; else mt.step = 'after'; return mettaRender(); }
+  if (a === 'prev') { if (mt.i) mt.i -= 1; return mettaRender(); }
+  if (a === 'done') return mettaSave(b.dataset.w);
+}, true);

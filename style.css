@@ -921,3 +921,20 @@ html, body { background: #0a1210 !important; background-attachment: scroll !impo
 .sl-auto { display: flex; align-items: baseline; gap: 10px; padding: 12px 14px; border-radius: 14px; background: rgba(91, 108, 255, .12); margin-bottom: 12px; } .sl-auto b { font-size: 1.25rem; font-family: var(--round); } .sl-auto span { font-size: 12.5px; color: var(--ink-3); }
 
 .b-last { font-size: 12.5px; color: var(--ink-3); margin: 4px 2px 8px; } .b-last b { color: var(--ink); }
+
+/* 慈悲の瞑想（動きは付けない。暗く静かな全画面） */
+.metta { position: fixed; inset: 0; z-index: 96; background: #0b0f14; color: #efe9dc; display: grid; place-items: center; padding: 24px; overflow-y: auto; }
+.metta[hidden] { display: none; }
+.mt-x { position: absolute; top: calc(14px + var(--safe-t)); right: 16px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .06); color: #cfc8b8; font-size: 20px; }
+.mt-box { width: min(100%, 520px); display: grid; gap: 16px; justify-items: center; text-align: center; }
+.mt-lead { font-family: var(--round); font-size: 20px; line-height: 1.7; margin: 0; }
+.mt-sub { font-size: 13px; color: #9aa3a8; margin: 0; }
+.mt-line { font-family: var(--round); font-size: 22px; line-height: 1.8; margin: 0; } .mt-line.big { font-size: 27px; min-height: 5.4em; display: grid; place-items: center; }
+.mt-count { font-size: 12px; color: #7f878c; margin: 0; letter-spacing: .1em; }
+.mt-go { min-width: 200px; padding: 14px 28px; border: 0; border-radius: 999px; background: #c79ad8; color: #1d1224; font-size: 16px; font-weight: 600; } .mt-go[disabled] { opacity: .35; }
+.mt-back { padding: 12px 20px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .06); color: #cfc8b8; font-size: 14px; } .mt-back[disabled] { visibility: hidden; }
+.mt-nav { display: flex; gap: 12px; align-items: center; }
+.mt-feels { display: grid; gap: 8px; width: 100%; } .mt-feels > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.mt-feels button { padding: 9px 14px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .14); background: transparent; color: #efe9dc; font-size: 14.5px; } .mt-feels button.on { background: #c79ad8; color: #1d1224; border-color: #c79ad8; }
+.mt-in { width: 100%; background: rgba(255, 255, 255, .05); color: #efe9dc; border: 1px solid rgba(255, 255, 255, .12); }
+.pg-metta { width: 100%; margin-top: 8px; padding: 12px; border-radius: 999px; border: 1px solid rgba(35, 32, 26, .18); background: transparent; color: inherit; font-size: 14px; }

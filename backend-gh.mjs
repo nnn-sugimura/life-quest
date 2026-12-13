@@ -539,6 +539,10 @@ export async function handle(path, method = 'GET', body = {}) {
 }
 
 // ⌘K の検索：これまでの記録の中から探す
+// その文で始まる記録がある日の数（「気持ち：」を言葉にした日を数える）
+export function daysWith(prefix) {
+  return allDays(current()).filter((d) => d.entries.some((e) => String(e.raw).startsWith(prefix))).length;
+}
 export function searchEntries(q) {
   const out = [];
   for (const d of allDays(current()).reverse()) for (const e of d.entries) if (String(e.raw).includes(q)) out.push({ date: d.date, raw: e.raw });
